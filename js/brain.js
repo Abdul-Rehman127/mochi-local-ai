@@ -9,7 +9,33 @@ const WEBLLM_URL = "https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm";
 export const MODELS = [
   { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", label: "Mochi (smarter, about 2 GB)", size: "about 2 GB" },
   { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", label: "Mochi Lite (faster, about 1 GB)", size: "about 1 GB" },
+  { id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", label: "Mochi Lite for older graphics chips (about 1 GB)", size: "about 1 GB" },
 ];
+
+// Look at this device's graphics chip and pick the model most likely to work.
+// Adapter limits do not reliably predict success on phones, so phones always start with Lite.
+export async function recommendModel() {
+  const phone = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) < 820;
+  try {
+    const adapter = await navigator.gpu?.requestAdapter();
+    if (!adapter) return { id: MODELS[1].id, why: "no graphics adapter found" };
+    const f16 = adapter.features.has("shader-f16");
+    const L = adapter.limits;
+    const big = L.maxBufferSize >= 2 ** 31 && L.maxStorageBufferBindingSize >= 2 ** 30;
+    if (!f16) return { id: MODELS[2].id, why: "older graphics chip" };
+    if (phone || !big) return { id: MODELS[1].id, why: phone ? "phone" : "limited graphics memory" };
+    return { id: MODELS[0].id, why: "laptop or desktop" };
+  } catch {
+    return { id: MODELS[1].id, why: "could not check graphics" };
+  }
+}
+
+// If the tab died while loading last time (common on phones), start smaller next time.
+const LOADING_FLAG = "mochi.loading.v1";
+export function previousLoadCrashed() {
+  try { return localStorage.getItem(LOADING_FLAG) || null; } catch { return null; }
+}
+const setFlag = (v) => { try { v ? localStorage.setItem(LOADING_FLAG, v) : localStorage.removeItem(LOADING_FLAG); } catch { /* ignore */ } };
 
 const persona = (name) => `You are ${name}, a small, soft, gentle creature who lives inside the person's computer.
 You are warm, playful and a little silly. You are talking with someone who may feel unsure about AI, so be reassuring and never use jargon.
@@ -55,9 +81,17 @@ export function hasWebGPU() {
 export async function createLLMBrain(modelId, onProgress) {
   const webllm = await import(WEBLLM_URL);
   const worker = new Worker(new URL("./worker.js", import.meta.url), { type: "module" });
-  const engine = await webllm.CreateWebWorkerMLCEngine(worker, modelId, {
-    initProgressCallback: (p) => onProgress?.(p.progress ?? 0, p.text ?? ""),
-  });
+  const cfg = { initProgressCallback: (p) => onProgress?.(p.progress ?? 0, p.text ?? "") };
+  setFlag(modelId);
+  let engine;
+  try {
+    // a 2k context is plenty for short chat and keeps memory (the KV cache) small
+    engine = await webllm.CreateWebWorkerMLCEngine(worker, modelId, cfg, { context_window_size: 2048 });
+  } catch (err) {
+    console.warn("Retrying without the context cap", err);
+    engine = await webllm.CreateWebWorkerMLCEngine(worker, modelId, cfg);
+  }
+  setFlag(null);
 
   return {
     kind: "llm",

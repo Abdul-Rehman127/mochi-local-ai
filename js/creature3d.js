@@ -8,6 +8,7 @@ import { buildParts, measure } from "./spec.js";
 
 const MOCHI_PINK = "#ffb0c6";
 const FLOOR = 0;
+const lowPower = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
 
 // ---------- accessories (placed relative to the head centre, head radius = 1) ----------
 function makeAccessory(id) {
@@ -64,11 +65,12 @@ function makeAccessory(id) {
 export function createCreature3D(root, { onPoke } = {}) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "low-power" });
+    renderer = new THREE.WebGLRenderer({ antialias: !matchMedia("(pointer: coarse)").matches, alpha: true, powerPreference: "low-power" });
   } catch {
     return null;
   }
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const phone = matchMedia("(pointer: coarse)").matches;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   root.innerHTML = "";
   root.appendChild(renderer.domElement);
@@ -125,7 +127,7 @@ export function createCreature3D(root, { onPoke } = {}) {
   // ---------- Mochi blob ----------
   function buildMochi() {
     const MS = 1.12;
-    const geo = new THREE.SphereGeometry(1, 56, 40);
+    const geo = lowPower ? new THREE.SphereGeometry(1, 36, 26) : new THREE.SphereGeometry(1, 56, 40);
     const rest = new Float32Array(geo.attributes.position.array);
     for (let i = 0; i < rest.length; i += 3) {
       let y = rest[i + 1] * 0.92;
@@ -235,7 +237,7 @@ export function createCreature3D(root, { onPoke } = {}) {
   let sleepTimer = null;
   const look = { x: 0, y: 0, tx: 0, ty: 0 };
   let sq = 0, sv = 0, jump = 0, jv = 0, wiggle = 0, talking = false;
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const foods = [];
 
   function setMood(next) {
@@ -377,12 +379,17 @@ export function createCreature3D(root, { onPoke } = {}) {
     }
   }
 
+  let acc = 0;
   function loop() {
     if (!running) return;
-    const dt = Math.min(0.05, clock.getDelta());
-    frame(dt, clock.elapsedTime);
-    renderer.render(scene, camera);
     requestAnimationFrame(loop);
+    const dt = Math.min(0.05, clock.getDelta());
+    acc += dt;
+    // phones: about 30 frames a second is plenty for a small pet and saves battery
+    if (lowPower && acc < 1 / 30 - 0.002 && foods.length === 0) return;
+    frame(acc, clock.elapsedTime);
+    acc = 0;
+    renderer.render(scene, camera);
   }
 
   // a sticker-style picture of the current frame (transparent background)
@@ -408,6 +415,7 @@ export function createCreature3D(root, { onPoke } = {}) {
     feedFood,
     snapshot,
     setTalking(v) { talking = !!v; },
+    setCalm(v) { reduce = !!v || matchMedia("(prefers-reduced-motion: reduce)").matches; },
     setAccessory(id) { accessoryId = id; applyAccessory(); },
     get mood() { return mood; },
     get name() { return characterName; },
