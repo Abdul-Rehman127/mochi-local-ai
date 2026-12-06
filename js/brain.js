@@ -25,9 +25,17 @@ Honesty:
 - If someone seems sad or in trouble, be caring and suggest talking to a real person they trust.
 - Never claim to be human.`;
 
-export function buildSystemPrompt(mem) {
+const HOMEWORK = `The person wants homework help. Do not just give the final answer.
+Explain how to think about it in 3 to 5 short numbered steps (write each as "1. ...", "2. ..."), then ask if they want to try the last step themselves.`;
+
+export function buildSystemPrompt(mem, { doc = null, mode = "chat" } = {}) {
   const profile = profileText(mem);
-  return profile ? `${PERSONA}\n\nWhat you know about this person:\n${profile}` : PERSONA;
+  let out = profile ? `${PERSONA}\n\nWhat you know about this person:\n${profile}` : PERSONA;
+  if (doc) {
+    out += `\n\nThe person shared a file called "${doc.name}". Your notes on it:\n${doc.notes.join("\n")}\nAnswer questions about the file using only these notes. If the notes do not cover it, say so.`;
+  }
+  if (mode === "homework") out += `\n\n${HOMEWORK}`;
+  return out;
 }
 
 export function hasWebGPU() {
@@ -77,8 +85,11 @@ export function createDemoBrain() {
   let i = 0;
   return {
     kind: "demo",
-    async reply(_messages, onToken) {
-      const full = DEMO_LINES[i++ % DEMO_LINES.length];
+    async reply(messages, onToken) {
+      const sys = messages[0]?.content ?? "";
+      const full = sys.includes("numbered")
+        ? "Here is a gentle way to think about it:\n1. Read the question slowly.\n2. Pick out the important words.\n3. Try a small first step.\nWant to try the last step yourself?"
+        : DEMO_LINES[i++ % DEMO_LINES.length];
       let text = "";
       for (const word of full.split(" ")) {
         text += (text ? " " : "") + word;
