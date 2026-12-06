@@ -1,10 +1,16 @@
 import { createCreature } from "./creature.js";
 import { createCreature3D } from "./creature3d.js";
 import { sound } from "./sound.js";
+import { voice } from "./voice.js";
 import { loadMemory, saveMemory, ONBOARDING, forgetEverything } from "./memory.js";
-import { loadPet, savePet, checkIn, tick, feed as feedPet, addStars, isHungry, moodWord, buy, equip, ITEMS } from "./pet.js";
+import { loadPet, checkIn, tick, feed as feedPet, addStars, isHungry, moodWord, buy, equip, ITEMS } from "./pet.js";
 import { extractText, chunkText, MAX_BYTES } from "./pdf.js";
 import { MODELS, buildSystemPrompt, createLLMBrain, createDemoBrain, hasWebGPU } from "./brain.js";
+import { RIDDLES, RPS, rpsResult, WORDS, scoreGuess, todaysWonder, FEELINGS, saveFeeling, recentDays, lowStreak, dailyDone, markDaily } from "./games.js";
+import { loadStudio, saveStudio, design, keepCharacter, keepFood } from "./studio.js";
+import { sanitizeCharacter, sanitizeFood } from "./spec.js";
+import { FOODS } from "./presets.js";
+import { updateRoom, isBedtime } from "./room.js";
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -18,13 +24,21 @@ const loader = $("loader");
 
 const poke = { onPoke: () => sound.poke() };
 const creature = (!params.has("flat") && createCreature3D($("creature"), poke)) || createCreature($("creature"), poke);
+if (params.has("debug")) window.__mochi = creature;
+
 let memory = loadMemory();
+const pet = loadPet();
+const studio = loadStudio();
 let brain = null;
 let history = []; // { role: "user" | "assistant", content }
 let busy = false;
-const pet = loadPet();
-let doc = null; // { name, notes: [] } once a PDF has been fed
-let mode = "chat"; // or "homework"
+let doc = null; // { name, notes, pieces } once a PDF has been fed
+let mode = "chat"; // chat | homework | teach | wonder
+let modeExtra = "";
+let game = null; // { handle(text) } while a text game is running
+let teachStars = 0;
+
+const petName = () => creature.name || "Mochi";
 
 // ---------- chat helpers ----------
 function addMessage(who, text) {
@@ -36,22 +50,41 @@ function addMessage(who, text) {
   return el;
 }
 
+// Mochi says something (and speaks it if voice is on)
+function say(text, { speak = true } = {}) {
+  const el = addMessage("mochi", text);
+  if (speak) speakOut(text);
+  return el;
+}
+
+function speakOut(text) {
+  if (!voice.enabled || !voice.supportsSpeech) return;
+  voice.speak(text, { onStart: () => creature.setTalking(true), onEnd: () => creature.setTalking(false) });
+}
+
 // If a reply is a numbered list, show it as friendly step cards.
 function renderReply(el, text) {
   const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
-  const steps = lines.filter((l) => /^\d+[.)]\s+/.test(l));
+  const isStep = (l) => /^\d+[.)]\s+/.test(l);
+  const steps = lines.filter(isStep);
   if (steps.length < 2) {
     el.className = "msg mochi";
     el.textContent = text;
     return;
   }
-  const lead = lines.filter((l) => !/^\d+[.)]\s+/.test(l));
   el.className = "msg mochi cards";
   el.textContent = "";
-  const first = lines.findIndex((l) => /^\d+[.)]\s+/.test(l));
+  const first = lines.findIndex(isStep);
   const intro = lines.slice(0, first).join(" ");
-  const outro = lines.slice(first).filter((l) => !/^\d+[.)]\s+/.test(l)).join(" ");
-  if (intro) { const d = document.createElement("div"); d.className = "lead"; d.textContent = intro; el.appendChild(d); }
+  const outro = lines.slice(first).filter((l) => !isStep(l)).join(" ");
+  const lead = (t, mt) => {
+    const d = document.createElement("div");
+    d.className = "lead";
+    d.textContent = t;
+    if (mt) d.style.marginTop = mt;
+    el.appendChild(d);
+  };
+  if (intro) lead(intro);
   const wrap = document.createElement("div");
   wrap.className = "steps";
   steps.forEach((l, i) => {
@@ -66,20 +99,14 @@ function renderReply(el, text) {
     wrap.appendChild(row);
   });
   el.appendChild(wrap);
-  if (outro || lead.length) {
-    const d = document.createElement("div");
-    d.className = "lead";
-    d.style.marginTop = "8px";
-    d.textContent = outro;
-    if (outro) el.appendChild(d);
-  }
+  if (outro) lead(outro, "8px");
 }
 
 function setBusy(v) {
   busy = v;
   input.disabled = v;
   send.disabled = v;
-  if (!v) input.focus();
+  if (!v && !matchMedia("(pointer: coarse)").matches) input.focus();
 }
 
 function showChips(options, onPick) {
@@ -97,44 +124,45 @@ function showChips(options, onPick) {
   }
 }
 
-const STARTERS = [
-  "Cheer me up",
-  "Homework help",
-  "Tell me a silly fact",
-  "Help me decide something",
-];
+const STARTERS = ["Cheer me up", "Homework help", "Teach Mochi", "Today's wonder", "Play a game", "How am I feeling?"];
+function showStarters() { showChips(STARTERS, (label) => submit(label)); }
 
 // ---------- pet status ----------
 function restMood() { return isHungry(pet) ? "hungry" : "idle"; }
+function settle(ms = 1400) { setTimeout(() => creature.setMood(restMood()), ms); }
 
 function renderStatus() {
   const fill = $("hunger-fill");
   fill.style.width = `${Math.round(pet.hunger)}%`;
   fill.classList.toggle("low", isHungry(pet));
   $("mood-word").textContent = moodWord(pet);
-  $("stars").textContent = `\u2605 ${pet.stars}`;
+  $("stars").textContent = `★ ${pet.stars}`;
+}
+
+function currentFood() {
+  const f = studio.foods[studio.food];
+  try { return sanitizeFood(f ?? FOODS.cookie); } catch { return sanitizeFood(FOODS.cookie); }
+}
+
+async function giveFood(spec) {
+  feedPet(pet, spec.hunger);
+  renderStatus();
+  sound.poke();
+  await creature.feedFood(spec);
+  creature.setMood(restMood());
+  if (!busy) say(pet.hunger >= 95 ? "I'm so full and happy now!" : `Nom! That ${spec.name.toLowerCase()} was tasty.`);
 }
 
 let lastSnack = 0;
 $("snack").addEventListener("click", () => {
   const now = Date.now();
-  if (now - lastSnack < 20_000) {
-    addMessage("mochi", "Mmm, still chewing the last one! Give me a moment.");
-    return;
-  }
+  if (now - lastSnack < 20_000) { say("Mmm, still chewing the last one! Give me a moment.", { speak: false }); return; }
   lastSnack = now;
-  feedPet(pet, 25);
-  renderStatus();
-  creature.setMood("eating");
-  sound.poke();
-  setTimeout(() => {
-    creature.setMood(restMood());
-    if (!busy) addMessage("mochi", pet.hunger >= 95 ? "I'm so full and happy now!" : "Nom! Thank you, that was tasty.");
-  }, 1800);
+  giveFood(currentFood());
 });
 
 function renderWardrobe() {
-  $("wardrobe-stars").textContent = `You have \u2605 ${pet.stars}. Chat, feed PDFs and visit each day to earn more.`;
+  $("wardrobe-stars").textContent = `You have ★ ${pet.stars}. Chat, play, feed PDFs and visit each day to earn more.`;
   const box = $("items");
   box.innerHTML = "";
   const row = (name, right, on) => {
@@ -160,7 +188,7 @@ function renderWardrobe() {
       row(it.name, btn(on ? "Wearing" : "Wear", on, () => { equip(pet, it.id); creature.setAccessory(it.id); sound.poke(); creature.bounce(); renderWardrobe(); }), on);
     } else {
       const afford = pet.stars >= it.cost;
-      row(`${it.name} (\u2605 ${it.cost})`, btn("Buy", !afford, () => {
+      row(`${it.name} (★ ${it.cost})`, btn("Buy", !afford, () => {
         if (buy(pet, it.id)) { creature.setAccessory(it.id); sound.done(); creature.bounce(); renderStatus(); renderWardrobe(); }
       }), false);
     }
@@ -169,23 +197,172 @@ function renderWardrobe() {
 $("wardrobe-btn").addEventListener("click", () => { renderWardrobe(); $("wardrobe").classList.remove("hidden"); });
 $("wardrobe-close").addEventListener("click", () => $("wardrobe").classList.add("hidden"));
 
-setInterval(() => { tick(pet, 1); renderStatus(); if (creature.mood === "idle" && isHungry(pet)) creature.setMood("hungry"); }, 60_000);
+setInterval(() => {
+  tick(pet, 1);
+  renderStatus();
+  updateRoom();
+  if (creature.mood === "idle" && isHungry(pet)) creature.setMood("hungry");
+}, 60_000);
 
-function showStarters() {
-  showChips(STARTERS, (label) => submit(label));
+// ---------- games and activities (all local) ----------
+function award(n, why) {
+  addStars(pet, n);
+  renderStatus();
+  if (why) say(`${why} (+${n} ★)`, { speak: false });
+}
+
+function endGame(line) {
+  game = null;
+  if (line) say(line);
+  showStarters();
+  setBusy(false);
+}
+
+function startRiddle() {
+  const r = RIDDLES[Math.floor(Math.random() * RIDDLES.length)];
+  let hinted = false;
+  say(`Riddle time! ${r.q}`);
+  const menu = () => showChips(["Hint", "Give up", "Stop"], (c) => {
+    if (c === "Hint") { say(hinted ? "That's all the help I have!" : `Hint: ${r.hint}`); hinted = true; menu(); }
+    else if (c === "Give up") { say(`It was "${r.a[0]}". Another one?`); showChips(["Another riddle", "Stop"], (x) => (x === "Stop" ? endGame("That was fun!") : startRiddle())); }
+    else endGame("Okay, that was fun!");
+  });
+  menu();
+  game = {
+    handle(text) {
+      const t = text.toLowerCase().replace(/[^a-z ]/g, "").trim();
+      if (r.a.some((a) => t === a || t.split(" ").includes(a))) {
+        creature.setMood("happy"); creature.bounce(); sound.done(); settle();
+        award(2, "You got it!");
+        showChips(["Another riddle", "Stop"], (x) => (x === "Stop" ? endGame("That was fun!") : startRiddle()));
+        game = { handle: () => {} };
+      } else {
+        say("Hmm, not quite. Want a hint?");
+      }
+    },
+  };
+}
+
+function startRPS() {
+  let wins = 0;
+  say("Rock, paper, scissors! Pick one.");
+  const round = () => showChips([...RPS, "Stop"], (c) => {
+    if (c === "Stop") { endGame(wins ? `You won ${wins} time${wins > 1 ? "s" : ""}! Nice playing.` : "Thanks for playing!"); return; }
+    const mine = RPS[Math.floor(Math.random() * 3)];
+    const res = rpsResult(c, mine);
+    addMessage("me", c);
+    if (res === "win") { wins++; award(1); creature.setMood("curious"); say(`I picked ${mine}. You win!`); }
+    else if (res === "lose") { creature.setMood("happy"); creature.bounce(); say(`I picked ${mine}. I win, hehe!`); }
+    else say(`We both picked ${mine}. Again?`);
+    settle();
+    round();
+  });
+  round();
+  game = { handle: () => say("Tap Rock, Paper or Scissors below.", { speak: false }) };
+}
+
+function startWord() {
+  const answer = WORDS[Math.floor(Math.random() * WORDS.length)];
+  let tries = 0;
+  say("I'm thinking of a 5-letter word. You get 6 guesses. After each guess: o means right spot, ~ means the letter is in the word but elsewhere, . means not in the word.");
+  showChips(["Stop"], () => endGame(`The word was "${answer}". Come back anytime!`));
+  game = {
+    handle(text) {
+      const g = text.toLowerCase().replace(/[^a-z]/g, "");
+      if (g.length !== 5) { say("I need exactly 5 letters.", { speak: false }); return; }
+      tries++;
+      const res = scoreGuess(g, answer);
+      addMessage("mochi", `${g.split("").join(" ")}\n${res.join(" ")}`);
+      if (g === answer) {
+        creature.setMood("happy"); creature.bounce(); sound.done(); settle();
+        award(3, `You found it in ${tries}!`);
+        endGame();
+      } else if (tries >= 6) {
+        endGame(`Good try! The word was "${answer}".`);
+      } else {
+        say(`${6 - tries} left.`, { speak: false });
+      }
+    },
+  };
+}
+
+function startGames() {
+  say("What shall we play?");
+  showChips(["Riddle", "Rock paper scissors", "Guess the word"], (c) => {
+    addMessage("me", c);
+    if (c === "Riddle") startRiddle();
+    else if (c === "Guess the word") startWord();
+    else startRPS();
+  });
+}
+
+const FEEL_REPLY = {
+  Great: "I love hearing that! Hold on to that feeling for a bit.",
+  Okay: "Okay is good. Quiet days count too.",
+  Meh: "Meh days happen. We can keep things small and easy today.",
+  Sad: "I'm sorry it's a heavy day. Thank you for telling me. You don't have to carry it alone.",
+  Stressed: "That sounds like a lot. Let's go one small step at a time. A slow breath can help.",
+};
+
+function startCheckin() {
+  say("How are you feeling today?");
+  showChips(FEELINGS, (f) => {
+    addMessage("me", f);
+    saveFeeling(f);
+    creature.setMood(f === "Great" ? "happy" : "curious");
+    say(FEEL_REPLY[f]);
+    if ((f === "Sad" || f === "Stressed") && lowStreak(3)) {
+      say("It has been a few tough days in a row. I'm just a small AI, so please think about telling someone you trust how you've been feeling.");
+    }
+    settle();
+    showChips(["See my week", "Done"], (c) => {
+      if (c === "See my week") {
+        const lines = recentDays(7).map((d) => `${d.label}: ${d.feeling ?? "-"}`).join("\n");
+        say(lines, { speak: false });
+      }
+      showStarters();
+    });
+  });
+}
+
+function startWonder() {
+  const q = todaysWonder();
+  mode = "wonder";
+  modeExtra = q;
+  say(`Today's wonder: ${q}`);
+  setBusy(false);
+}
+
+function startTeach() {
+  mode = "teach";
+  teachStars = 0;
+  say("Ooh, I'd love to learn! Teach me anything, big or small. What's the first thing?");
+  showChips(["Done teaching"], () => { mode = "chat"; say("Thank you, teacher! I learned a lot."); showStarters(); });
+}
+
+function startHomework() {
+  mode = "homework";
+  say("Okay, let's do it together! What's the question or topic? I'll walk through it step by step.");
 }
 
 // ---------- talking to the brain ----------
 async function submit(text) {
   text = text.trim();
   if (!text || busy || !brain) return;
+
+  if (game) { addMessage("me", text); game.handle(text); return; }
   chips.innerHTML = "";
-  if (text === "Homework help") {
-    mode = "homework";
-    addMessage("me", text);
-    addMessage("mochi", "Okay, let's do it together! What's the question or topic? I'll walk through it step by step.");
-    return;
-  }
+
+  // starter chips
+  const special = {
+    "Homework help": startHomework,
+    "Teach Mochi": startTeach,
+    "Today's wonder": startWonder,
+    "Play a game": startGames,
+    "How am I feeling?": startCheckin,
+  }[text];
+  if (special) { addMessage("me", text); special(); return; }
+
   addMessage("me", text);
   history.push({ role: "user", content: text });
   history = history.slice(-12);
@@ -196,28 +373,39 @@ async function submit(text) {
   const bubble = addMessage("mochi", "...");
 
   try {
-    const messages = [{ role: "system", content: buildSystemPrompt(memory, { doc, mode }) }, ...history];
-    const full = await brain.reply(messages, (partial) => {
+    const sys = buildSystemPrompt(memory, { doc, mode, name: petName(), extra: modeExtra });
+    const full = await brain.reply([{ role: "system", content: sys }, ...history], (partial) => {
       bubble.textContent = partial;
       log.scrollTop = log.scrollHeight;
     });
     const finalText = full || "Hmm, my thoughts went fuzzy. Can you ask me again?";
     renderReply(bubble, finalText);
     history.push({ role: "assistant", content: finalText });
-    mode = "chat"; // homework steps apply to one question at a time
+    speakOut(finalText);
     addStars(pet, 1);
+
+    if (mode === "wonder") {
+      if (!dailyDone("wonder")) { markDaily("wonder"); addStars(pet, 2); say("(+2 ★ for today's wonder)", { speak: false }); }
+      mode = "chat";
+    } else if (mode === "homework") {
+      mode = "chat";
+    } else if (mode === "teach" && teachStars < 6) {
+      teachStars += 2;
+      addStars(pet, 2);
+    }
     renderStatus();
     creature.setMood("happy");
     creature.bounce();
     sound.done();
-    setTimeout(() => creature.setMood(restMood()), 1400);
+    settle();
   } catch (err) {
     console.error(err);
     bubble.textContent = "Oh no, my brain tripped over something. Try again in a moment?";
     creature.setMood("curious");
   } finally {
     setBusy(false);
-    if (history.length <= 2) showStarters();
+    if (mode === "teach") showChips(["Done teaching"], () => { mode = "chat"; say("Thank you, teacher! I learned a lot."); showStarters(); });
+    else if (history.length <= 2) showStarters();
   }
 }
 
@@ -236,21 +424,46 @@ $("form").addEventListener("submit", (e) => {
   }
 });
 
+// ---------- voice ----------
+if (voice.supportsSpeech) {
+  $("voice-btn").hidden = false;
+  $("voice-btn").addEventListener("click", () => {
+    voice.enabled = !voice.enabled;
+    $("voice-btn").textContent = `voice: ${voice.enabled ? "on" : "off"}`;
+    if (voice.enabled) say("Hi! Can you hear me?");
+    else { voice.stop(); creature.setTalking(false); }
+  });
+}
+if (voice.supportsListening) {
+  $("mic-btn").hidden = false;
+  let rec = null;
+  $("mic-btn").addEventListener("click", () => {
+    if (rec) { rec.stop(); return; }
+    if (busy || !brain) return;
+    $("mic-btn").classList.add("on");
+    rec = voice.listen({
+      onText: (t) => { input.value = ""; if (onboardingHandler) { const h = onboardingHandler; onboardingHandler = null; h(t); } else submit(t); },
+      onError: (m) => say(m, { speak: false }),
+      onEnd: () => { rec = null; $("mic-btn").classList.remove("on"); },
+    });
+  });
+}
+
 // ---------- getting to know you ----------
 function runOnboarding(step = 0) {
   if (step >= ONBOARDING.length) {
     saveMemory(memory);
-    addMessage("mochi", `Yay, thank you ${memory.name}! You can ask me anything, or tap one of these.`);
+    say(`Yay, thank you ${memory.name}! You can ask me anything, or tap one of these.`);
     creature.setMood("happy");
     creature.bounce();
     sound.hello();
-    setTimeout(() => creature.setMood(restMood()), 1400);
+    settle();
     showStarters();
     setBusy(false);
     return;
   }
   const q = ONBOARDING[step];
-  addMessage("mochi", q.ask.replace("{name}", memory.name));
+  say(q.ask.replace("{name}", memory.name));
   const answer = (value) => {
     memory[q.key] = value.trim();
     addMessage("me", value.trim());
@@ -274,7 +487,8 @@ function greetReturning(visit) {
   if (visit && visit.hoursAway > 6 && isHungry(pet)) line = `${memory.name}, you're back! I missed you, and my tummy is rumbly. Could I have a snack?`;
   else if (visit && visit.streak > 1) line += ` That's ${visit.streak} days in a row!`;
   if (visit && visit.bonus) line += ` I saved you ${visit.bonus} bonus stars.`;
-  addMessage("mochi", line);
+  if (isBedtime()) line = `*yawn* It's pretty late, ${memory.name}. I'm a little sleepy, but I'm happy you're here.`;
+  say(line);
   sound.hello();
   showStarters();
   setBusy(false);
@@ -283,9 +497,14 @@ function greetReturning(visit) {
 function start() {
   loader.classList.add("hidden");
   const visit = checkIn(pet);
+  updateRoom();
   creature.setAccessory(pet.equipped);
+  const saved = studio.characters[studio.active];
+  if (saved) { try { creature.setCharacter(sanitizeCharacter(saved)); } catch { /* ignore bad saved data */ } }
   renderStatus();
+  renderStudioLists();
   if (isHungry(pet)) creature.setMood("hungry");
+  else if (isBedtime() && memory.name) creature.setMood("sleepy");
   if (memory.name) greetReturning(visit);
   else runOnboarding(0);
 }
@@ -294,11 +513,11 @@ function start() {
 async function feed(file) {
   if (busy || !brain) return;
   if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
-    addMessage("mochi", "I can only nibble PDFs for now. Do you have one?");
+    say("I can only nibble PDFs for now. Do you have one?", { speak: false });
     return;
   }
   if (file.size > MAX_BYTES) {
-    addMessage("mochi", "Oof, that one is too big for my tummy (25 MB max). Try a smaller one?");
+    say("Oof, that one is too big for my tummy (25 MB max). Try a smaller one?", { speak: false });
     return;
   }
   chips.innerHTML = "";
@@ -328,12 +547,20 @@ async function feed(file) {
       );
       if (one) notes.push(one.replace(/\s+/g, " "));
     }
-    doc = { name: file.name, notes };
+    // pieces for "read it to me": short groups of sentences from the real text
+    const pieces = (text.match(/[^.!?]+[.!?]+/g) || [text]).reduce((acc, s) => {
+      const last = acc[acc.length - 1];
+      if (last && last.length + s.length < 240) acc[acc.length - 1] = last + s;
+      else acc.push(s.trim());
+      return acc;
+    }, []).slice(0, 80);
+    doc = { name: file.name, notes, pieces };
     $("feed-name").textContent = file.name;
+    $("read-btn").hidden = !voice.supportsSpeech;
     status.textContent = "Okay, I've got it. Putting it together...";
     const messages = [
-      { role: "system", content: buildSystemPrompt(memory, { doc, mode: "homework" }) },
-      { role: "user", content: `Give me the main points of this file as 3 to 5 short numbered points.` },
+      { role: "system", content: buildSystemPrompt(memory, { doc, mode: "homework", name: petName() }) },
+      { role: "user", content: "Give me the main points of this file as 3 to 5 short numbered points." },
     ];
     const summary = await brain.reply(messages, null);
     let finalText = summary || notes.map((n, i) => `${i + 1}. ${n}`).join("\n");
@@ -343,12 +570,12 @@ async function feed(file) {
     feedPet(pet, 30);
     addStars(pet, 5);
     renderStatus();
-    const follow = addMessage("mochi", "That was yummy! Ask me anything about it.");
+    const follow = say("That was yummy! Ask me anything about it, or tap Read it to me.");
     follow.scrollIntoView({ block: "end" });
     creature.setMood("happy");
     creature.bounce();
     sound.done();
-    setTimeout(() => creature.setMood(restMood()), 1400);
+    settle();
   } catch (err) {
     console.error(err);
     status.textContent = "Oh no, I couldn't read that one. Want to try another PDF?";
@@ -372,6 +599,132 @@ window.addEventListener("drop", (e) => {
   const f = e.dataTransfer?.files?.[0];
   if (f) feed(f);
 });
+
+// read the PDF aloud, piece by piece
+let stopReading = null;
+$("read-btn").addEventListener("click", () => {
+  if (stopReading) { stopReading(); return; }
+  if (!doc?.pieces?.length) return;
+  $("read-btn").textContent = "Stop reading";
+  stopReading = voice.readAll(doc.pieces, {
+    onStart: () => creature.setTalking(true),
+    onEnd: () => { creature.setTalking(false); stopReading = null; $("read-btn").textContent = "Read it to me"; },
+  });
+});
+
+// ---------- photo sticker ----------
+$("photo-btn").addEventListener("click", async () => {
+  const shot = creature.snapshot?.();
+  if (!shot) { say("Photos need the 3D version, and this browser is using the flat one.", { speak: false }); return; }
+  creature.bounce();
+  const pad = 36;
+  const W = shot.width + pad * 2;
+  const H = shot.height + pad * 2 + 70;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const g = c.getContext("2d");
+  g.fillStyle = getComputedStyle(document.body).getPropertyValue("--bg") || "#fff6f3";
+  g.fillRect(0, 0, W, H);
+  // white sticker border
+  g.shadowColor = "#fff";
+  g.shadowBlur = 0;
+  for (const [dx, dy] of [[-6, 0], [6, 0], [0, -6], [0, 6], [-4, -4], [4, 4], [-4, 4], [4, -4]]) {
+    g.shadowOffsetX = dx * 2; g.shadowOffsetY = dy * 2;
+    g.drawImage(shot, pad - dx * 2, pad - dy * 2);
+  }
+  g.shadowOffsetX = g.shadowOffsetY = 0;
+  g.drawImage(shot, pad, pad);
+  g.fillStyle = "#4a3b47";
+  g.font = "600 34px system-ui, sans-serif";
+  g.textAlign = "center";
+  g.fillText(petName(), W / 2, H - 40);
+  g.font = "22px system-ui, sans-serif";
+  g.fillStyle = "#8c7a86";
+  g.fillText(new Date().toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" }), W / 2, H - 12);
+  const url = c.toDataURL("image/png");
+  const el = addMessage("mochi", "");
+  const img = document.createElement("img");
+  img.src = url;
+  img.alt = `Sticker of ${petName()}`;
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${petName().toLowerCase().replace(/\s+/g, "-")}-sticker.png`;
+  a.textContent = "Save picture";
+  el.append(img, a);
+  log.scrollTop = log.scrollHeight;
+  sound.done();
+});
+
+// ---------- Studio: design new friends and treats with the AI ----------
+function renderStudioLists() {
+  const fill = (el, items, activeIdx, pick) => {
+    el.innerHTML = "";
+    const mk = (label, on, fn) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip" + (on ? " on" : "");
+      b.textContent = label;
+      b.addEventListener("click", fn);
+      el.appendChild(b);
+    };
+    if (el.id === "studio-chars") mk("Mochi", activeIdx < 0, () => pick(-1));
+    items.forEach((it, i) => mk(it.name, i === activeIdx, () => pick(i)));
+  };
+  fill($("studio-chars"), studio.characters, studio.active, (i) => {
+    studio.active = i;
+    saveStudio(studio);
+    creature.setCharacter(i < 0 ? null : sanitizeCharacter(studio.characters[i]));
+    creature.bounce();
+    renderStudioLists();
+  });
+  fill($("studio-foods"), studio.foods, studio.food, (i) => { studio.food = i; saveStudio(studio); renderStudioLists(); });
+}
+
+function studioStatus(t) { $("studio-status").textContent = t; }
+
+async function runDesign(kind, change) {
+  const request = $("studio-input").value.trim();
+  if (!request) { studioStatus("Tell me what to make first."); return; }
+  if (!brain) return;
+  if (busy) { studioStatus("One moment, I'm still busy."); return; }
+  const currentSpec = change && studio.active >= 0 ? studio.characters[studio.active] : null;
+  setBusy(true);
+  studioStatus(kind === "food" ? "Cooking something up..." : "Sketching with my little brain...");
+  creature.setMood("thinking");
+  try {
+    const { spec, source, note } = await design(brain, kind, request, currentSpec);
+    if (kind === "food") {
+      keepFood(studio, spec);
+      renderStudioLists();
+      studioStatus(note || `New treat: ${spec.name}!`);
+      await giveFood(spec);
+    } else {
+      creature.setCharacter(spec);
+      keepCharacter(studio, spec);
+      renderStudioLists();
+      creature.setMood("happy");
+      creature.bounce();
+      sound.hello();
+      settle();
+      studioStatus(note || `Meet ${spec.name}!`);
+      if (source === "ai") say(`I made a new friend: ${spec.name}! You can tweak it with "Change this one".`, { speak: false });
+    }
+  } catch (err) {
+    console.error(err);
+    creature.setMood("curious");
+    studioStatus("Hmm, I couldn't draw that one. Try describing it a bit differently.");
+  } finally {
+    setBusy(false);
+  }
+}
+$("studio-btn").addEventListener("click", () => { $("studio").classList.remove("hidden"); renderStudioLists(); });
+$("studio-close").addEventListener("click", () => $("studio").classList.add("hidden"));
+$("studio-new").addEventListener("click", () => runDesign("character", false));
+$("studio-change").addEventListener("click", () => {
+  if (studio.active < 0) { studioStatus("Mochi itself can't be changed. Design a friend first, then change it."); return; }
+  runDesign("character", true);
+});
+$("studio-food").addEventListener("click", () => runDesign("food", false));
 
 // ---------- wake-up screen ----------
 const select = $("model-select");
@@ -426,6 +779,7 @@ $("mute").addEventListener("click", () => {
 // small hidden helper for testing: ?demo&reset
 if (params.has("reset")) forgetEverything();
 memory = loadMemory();
+updateRoom();
 if (DEMO) $("loader-text").textContent = "Demo mode: no model is downloaded, Mochi just uses a tiny script.";
 
 // ---------- install as an app + offline ----------

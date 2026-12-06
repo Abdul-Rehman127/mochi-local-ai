@@ -176,3 +176,46 @@ button.pill.action:hover { border-color: var(--accent); }
 .item button { border: 0; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; border-radius: 999px; padding: 6px 14px; cursor: pointer; }
 .item button:disabled { opacity: 0.5; cursor: not-allowed; }
 .item.on { border-color: var(--accent); }
+
+/* room: the sky behind Mochi follows the time of day */
+#stage { position: relative; border-radius: 28px; overflow: hidden; margin-top: 4px; transition: background 1s; }
+#sky { position: absolute; inset: 0; z-index: 0; }
+#creature { position: relative; z-index: 1; }
+body[data-time="morning"] #stage { background: linear-gradient(#ffe8d6, #fff6ee 70%, #ffeef2); }
+body[data-time="day"] #stage { background: linear-gradient(#dff1ff, #f4fbff 70%, #fff3f6); }
+body[data-time="evening"] #stage { background: linear-gradient(#ffc9a8, #ffe3d3 60%, #ffd9e4); }
+body[data-time="night"] #stage { background: linear-gradient(#2c2a5a, #4a3d78 70%, #5b4a86); }
+body[data-time="night"] #sky { background-image: radial-gradient(2px 2px at 20% 25%, #fff 50%, transparent), radial-gradient(1.5px 1.5px at 70% 18%, #fff 50%, transparent), radial-gradient(2px 2px at 85% 45%, #fff 50%, transparent), radial-gradient(1.5px 1.5px at 35% 55%, #fff 50%, transparent), radial-gradient(2px 2px at 55% 35%, #fff 50%, transparent); }
+body[data-time="night"] #sky::after { content: ""; position: absolute; right: 18%; top: 14%; width: 34px; height: 34px; border-radius: 50%; background: #fff6c8; box-shadow: -9px 4px 0 0 #2f2c5f inset; }
+body[data-time="day"] #sky::after, body[data-time="morning"] #sky::after { content: ""; position: absolute; right: 16%; top: 12%; width: 30px; height: 30px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 22px 8px rgba(255, 226, 122, 0.55); }
+body[data-time="evening"] #sky::after { content: ""; position: absolute; left: 14%; bottom: 18%; width: 40px; height: 40px; border-radius: 50%; background: #ff9b6b; box-shadow: 0 0 26px 10px rgba(255, 155, 107, 0.5); }
+
+#voice-btn { background: none; border: 1px solid var(--line); color: var(--soft); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.8rem; cursor: pointer; }
+#mic-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 0 16px; font: inherit; cursor: pointer; }
+#mic-btn.on { background: var(--accent); color: var(--accent-ink); }
+.chip.strong { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
+.msg img { max-width: 100%; border-radius: 14px; display: block; }
+.msg a { color: inherit; }
+
+#studio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 8; display: flex; justify-content: center; padding: 0 12px 12px; pointer-events: none; }
+#studio.hidden { display: none; }
+#studio .sheet { pointer-events: auto; width: 100%; max-width: 540px; max-height: 52vh; overflow-y: auto; background: var(--card); border: 1px solid var(--line); border-radius: 24px; padding: 14px 16px; box-shadow: 0 -8px 30px rgba(0,0,0,0.12); }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; }
+.sheet-head h2 { margin: 0; font-size: 1.1rem; }
+.hint { color: var(--soft); font-size: 0.85rem; margin: 6px 0; }
+#studio-input { width: 100%; font: inherit; border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; background: var(--bg); color: var(--ink); resize: vertical; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+#studio-status { min-height: 1.3em; font-size: 0.88rem; color: var(--soft); margin: 4px 0; }
+.lib { display: flex; align-items: flex-start; gap: 8px; margin-top: 6px; font-size: 0.8rem; color: var(--soft); }
+.lib > span { padding-top: 8px; min-width: 48px; }
+.lib > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.lib .chip { padding: 5px 12px; font-size: 0.82rem; }
+.lib .chip.on { border-color: var(--accent); background: var(--mine); }
+
+#input { min-width: 0; }
+#form { min-width: 0; }
+#app { overflow-x: hidden; }
+@media (max-height: 860px) {
+  #creature { width: 250px; height: 210px; }
+  #status { padding: 2px 0; }
+}

@@ -17,6 +17,7 @@
       <h1>Mochi</h1>
       <div class="head-btns">
         <button id="install" type="button" hidden>Install app</button>
+        <button id="voice-btn" type="button" hidden>voice: off</button>
         <button id="mute" type="button" aria-label="Toggle sound" title="Sound on/off">sound: on</button>
       </div>
     </header>
@@ -27,9 +28,12 @@
       <div id="stars" class="pill" title="Stars you have earned">&#9733; 0</div>
       <button id="snack" type="button" class="pill action">Snack</button>
       <button id="wardrobe-btn" type="button" class="pill action">Wardrobe</button>
+      <button id="studio-btn" type="button" class="pill action">Studio</button>
+      <button id="photo-btn" type="button" class="pill action">Photo</button>
     </div>
 
     <section id="stage" aria-label="Mochi">
+      <div id="sky"></div>
       <div id="creature"></div>
     </section>
 
@@ -40,11 +44,13 @@
     <div id="feed-row">
       <button id="feed-btn" type="button">Feed Mochi a PDF</button>
       <span id="feed-name"></span>
+      <button id="read-btn" type="button" class="pill action" hidden>Read it to me</button>
       <input id="file" type="file" accept="application/pdf,.pdf" hidden>
     </div>
 
     <form id="form" autocomplete="off">
       <input id="input" type="text" placeholder="Say something to Mochi..." maxlength="500" disabled>
+      <button id="mic-btn" type="button" hidden aria-label="Talk to Mochi" title="Talk (Chrome sends audio to a cloud service while listening)">Talk</button>
       <button id="send" type="submit" disabled>Send</button>
     </form>
   </main>
@@ -55,6 +61,22 @@
       <p id="wardrobe-stars"></p>
       <div id="items"></div>
       <button id="wardrobe-close" type="button" class="chip">Close</button>
+    </div>
+  </div>
+
+  <div id="studio" class="hidden" role="dialog" aria-label="Studio">
+    <div class="sheet">
+      <div class="sheet-head"><h2>Studio</h2><button id="studio-close" type="button" class="chip">Close</button></div>
+      <p class="hint">Ask the AI to design a new friend or a new treat. Try: "a smiley horse with a big mane", then "make it purple with a bow tie".</p>
+      <textarea id="studio-input" rows="2" maxlength="300" placeholder="Describe what you want..."></textarea>
+      <div class="row">
+        <button id="studio-new" type="button" class="chip strong">Design a friend</button>
+        <button id="studio-change" type="button" class="chip">Change this one</button>
+        <button id="studio-food" type="button" class="chip">Design a treat</button>
+      </div>
+      <p id="studio-status" aria-live="polite"></p>
+      <div class="lib"><span>Friends</span><div id="studio-chars"></div></div>
+      <div class="lib"><span>Treats</span><div id="studio-foods"></div></div>
     </div>
   </div>
 
