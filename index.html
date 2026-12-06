@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mochi</title>
+  <meta name="description" content="A tiny friendly AI companion that runs entirely in your browser.">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <main id="app">
+    <header>
+      <h1>Mochi</h1>
+      <button id="mute" type="button" aria-label="Toggle sound" title="Sound on/off">sound: on</button>
+    </header>
+
+    <section id="stage" aria-label="Mochi">
+      <div id="creature"></div>
+    </section>
+
+    <section id="log" aria-live="polite"></section>
+
+    <div id="chips"></div>
+
+    <form id="form" autocomplete="off">
+      <input id="input" type="text" placeholder="Say something to Mochi..." maxlength="500" disabled>
+      <button id="send" type="submit" disabled>Send</button>
+    </form>
+  </main>
+
+  <div id="loader">
+    <div class="card">
+      <h2 id="loader-title">Wake Mochi up</h2>
+      <p id="loader-text">Mochi runs fully on your device. The first wake-up downloads its brain once (about 2 GB) and then it works offline.</p>
+      <label class="pick">
+        <span>Brain size</span>
+        <select id="model-select"></select>
+      </label>
+      <button id="wake" type="button">Wake up</button>
+      <div id="bar" hidden><div id="bar-fill"></div></div>
+      <p id="loader-note"></p>
+    </div>
+  </div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
