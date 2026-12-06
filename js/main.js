@@ -1,4 +1,5 @@
 import { createCreature } from "./creature.js";
+import { createCreature3D } from "./creature3d.js";
 import { sound } from "./sound.js";
 import { loadMemory, saveMemory, ONBOARDING, forgetEverything } from "./memory.js";
 import { extractText, chunkText, MAX_BYTES } from "./pdf.js";
@@ -14,7 +15,8 @@ const send = $("send");
 const chips = $("chips");
 const loader = $("loader");
 
-const creature = createCreature($("creature"), { onPoke: () => sound.poke() });
+const poke = { onPoke: () => sound.poke() };
+const creature = (!params.has("flat") && createCreature3D($("creature"), poke)) || createCreature($("creature"), poke);
 let memory = loadMemory();
 let brain = null;
 let history = []; // { role: "user" | "assistant", content }

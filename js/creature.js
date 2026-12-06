@@ -33,6 +33,7 @@ const MOUTHS = {
   thinking: "M104 132 Q110 128 116 132 Q110 140 104 132",
   sleepy: "M100 132 Q110 136 120 132",
   curious: "M98 132 Q110 128 122 134",
+  hungry: "M100 136 Q110 128 120 136",
   eating: "M98 128 Q110 150 122 128 Q110 134 98 128 Z",
 };
 
@@ -103,5 +104,5 @@ export function createCreature(root, { onPoke } = {}) {
   })();
 
   wake();
-  return { setMood, bounce, wake, get mood() { return mood; } };
+  return { kind: "2d", setMood, bounce, wake, setAccessory() {}, get mood() { return mood; } };
 }

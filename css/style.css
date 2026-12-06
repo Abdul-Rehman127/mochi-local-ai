@@ -51,7 +51,7 @@ h1 { margin: 0; font-size: 1.3rem; letter-spacing: 0.04em; }
 }
 
 #stage { display: flex; justify-content: center; padding: 8px 0 0; }
-#creature { width: 220px; height: 200px; cursor: pointer; touch-action: manipulation; }
+#creature { width: 280px; height: 250px; cursor: pointer; touch-action: manipulation; }
 #creature svg { width: 100%; height: 100%; overflow: visible; }
 
 .body-wrap { transform-origin: 110px 170px; animation: breathe 3.6s ease-in-out infinite; }
