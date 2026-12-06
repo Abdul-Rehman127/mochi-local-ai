@@ -8,12 +8,25 @@ No account, no API key, no server. The language model runs on your own device us
 Mochi is built for people who feel unsure about AI. Instead of a blank text box there is a soft
 creature with big eyes, gentle sounds, and a few buttons to start with.
 
+## What Mochi can do
+
+- **Looks:** a squishy 3D blob with big anime eyes that follow your cursor, jiggles when poked, blinks, and falls asleep. If your browser has no WebGL it falls back to a flat 2D version.
+- **Pet side:** a tummy meter that slowly drains (never anything worse than a sad, hungry face), a snack button, stars earned by chatting, feeding PDFs and visiting daily, and a wardrobe of unlockable accessories (bow, leaf sprout, party hat, star clip).
+- **Helper side:** gentle chat, homework help in numbered steps, and PDF feeding.
+- **Installable and offline:** after the first visit it can be installed as an app and works without internet (the brain is cached in your browser).
+
 ## Try it
 
 1. Open the page in a recent **Chrome or Edge** on a computer (WebGPU is required).
 2. Press **Wake up**. The first time, Mochi downloads its brain once (about 2 GB, or about 1 GB for
    Mochi Lite). After that it loads from your browser's cache.
 3. Mochi asks three quick questions to get to know you, then you can chat.
+
+### Install it as an app (works offline)
+
+Open the page in Chrome or Edge and use the **Install app** button (or the install icon in the address bar).
+After the first wake-up has downloaded the brain, Mochi opens with no internet.
+The service worker caches the app files, and the AI library and PDF reader as they are first used.
 
 ### Run it locally
 
@@ -39,6 +52,8 @@ Enable **GitHub Pages** for this repository (Settings, Pages, deploy from the `m
 - `js/brain.js` loads a small model through WebLLM in a background worker and builds Mochi's personality prompt.
 - `js/memory.js` stores your name and preferences in `localStorage` and feeds them back into each chat.
 - `js/pdf.js` reads PDFs with pdf.js and cuts them into small pieces. Mochi takes notes on each piece, then answers questions from those notes.
+- `js/creature3d.js` is the 3D blob (three.js, vendored in `vendor/` so it works offline). `js/creature.js` is the 2D fallback.
+- `js/pet.js` holds hunger, stars and the wardrobe. `sw.js` and `manifest.webmanifest` make it installable.
 - `js/sound.js` makes soft sounds with the Web Audio API, no audio files.
 
 ## Honest limits
@@ -52,9 +67,17 @@ Enable **GitHub Pages** for this repository (Settings, Pages, deploy from the `m
 
 - [x] Feed Mochi a PDF and get a gentle explanation (read in your browser with pdf.js)
 - [x] Homework mode with numbered step cards
-- [ ] Pet care: moods, hunger, little unlockables
-- [ ] Installable as an app (PWA) and offline caching
+- [x] Pet care: hunger, moods, stars and unlockable accessories
+- [x] 3D squishy creature
+- [x] Installable as an app (PWA) and offline caching
+- [ ] Voice: Mochi talks and listens
+- [ ] Mini-games and a daily wonder question
+- [ ] Teach Mochi: explain something to it and it asks questions back
 
 ## License
 
 MIT
+
+## Credits
+
+[three.js](https://threejs.org) (MIT, in `vendor/`), [WebLLM](https://github.com/mlc-ai/web-llm) and [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, loaded from a CDN). Model weights have their own licenses, check them before redistributing.
