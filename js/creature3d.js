@@ -1,129 +1,48 @@
-// The 3D Mochi: a squishy, glossy blob with big anime eyes, built with three.js.
-// Returns null if WebGL is not available, so the page can fall back to the 2D creature.
+// The 3D Mochi (and any character the AI designs): a toon-shaded, outlined, squishy toy.
+// Returns null if WebGL is not available so the page can fall back to the 2D creature.
 
 import * as THREE from "../vendor/three.module.min.js";
+import { toonMat, withOutline } from "./look.js";
+import { Face } from "./face.js";
+import { buildParts, measure } from "./spec.js";
 
-const BODY_COLOR = 0xff9dbd;
+const MOCHI_PINK = "#ffb0c6";
+const FLOOR = 0;
 
-// ---------- little canvas textures (eyes, cheeks, shadow) ----------
-function canvasTex(size, draw) {
-  const c = document.createElement("canvas");
-  c.width = c.height = size;
-  draw(c.getContext("2d"), size);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 4;
-  return t;
-}
-
-const texEyeOpen = () =>
-  canvasTex(256, (g, s) => {
-    const grad = g.createRadialGradient(s / 2, s * 0.4, s * 0.05, s / 2, s / 2, s * 0.5);
-    grad.addColorStop(0, "#4b3350");
-    grad.addColorStop(1, "#1d1220");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.ellipse(s / 2, s / 2, s * 0.4, s * 0.48, 0, 0, Math.PI * 2);
-    g.fill();
-  });
-
-const texIris = () =>
-  canvasTex(256, (g, s) => {
-    const grad = g.createRadialGradient(s / 2, s * 0.62, s * 0.02, s / 2, s * 0.55, s * 0.34);
-    grad.addColorStop(0, "#ffd0e6");
-    grad.addColorStop(0.55, "#b86fd0");
-    grad.addColorStop(1, "#5a2c78");
-    g.fillStyle = grad;
-    g.beginPath();
-    g.ellipse(s / 2, s * 0.55, s * 0.3, s * 0.36, 0, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "#1d1220";
-    g.beginPath();
-    g.ellipse(s / 2, s * 0.52, s * 0.12, s * 0.15, 0, 0, Math.PI * 2);
-    g.fill();
-  });
-
-const texShine = () =>
-  canvasTex(256, (g, s) => {
-    g.fillStyle = "rgba(255,255,255,0.95)";
-    g.beginPath();
-    g.ellipse(s * 0.38, s * 0.3, s * 0.1, s * 0.12, -0.3, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = "rgba(255,255,255,0.8)";
-    g.beginPath();
-    g.arc(s * 0.62, s * 0.66, s * 0.045, 0, Math.PI * 2);
-    g.fill();
-  });
-
-const texHappyEye = () =>
-  canvasTex(256, (g, s) => {
-    g.strokeStyle = "#2a1a2e";
-    g.lineWidth = s * 0.09;
-    g.lineCap = "round";
-    g.beginPath();
-    g.arc(s / 2, s * 0.62, s * 0.26, Math.PI * 1.1, Math.PI * 1.9);
-    g.stroke();
-  });
-
-const texCheek = () =>
-  canvasTex(128, (g, s) => {
-    const grad = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    grad.addColorStop(0, "rgba(255,120,160,0.75)");
-    grad.addColorStop(1, "rgba(255,120,160,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, s, s);
-  });
-
-const texShadow = () =>
-  canvasTex(128, (g, s) => {
-    const grad = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-    grad.addColorStop(0, "rgba(60,20,40,0.35)");
-    grad.addColorStop(1, "rgba(60,20,40,0)");
-    g.fillStyle = grad;
-    g.fillRect(0, 0, s, s);
-  });
-
-// ---------- accessories ----------
+// ---------- accessories (placed relative to the head centre, head radius = 1) ----------
 function makeAccessory(id) {
   const g = new THREE.Group();
-  const mat = (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.4, clearcoat: 0.5 });
+  const part = (geo, color, setup) => {
+    const m = new THREE.Mesh(geo, toonMat(color));
+    withOutline(m, "#9a3d62", 0.009);
+    setup?.(m);
+    g.add(m);
+    return m;
+  };
   if (id === "bow") {
-    const m = mat(0xff5c8a);
     for (const s of [-1, 1]) {
-      const wing = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), m);
-      wing.scale.set(1.3, 0.8, 0.6);
-      wing.position.x = s * 0.2;
-      wing.rotation.z = s * 0.35;
-      g.add(wing);
+      part(new THREE.SphereGeometry(0.2, 24, 16), "#ff5c8a", (m) => {
+        m.scale.set(1.3, 0.8, 0.6); m.position.x = s * 0.21; m.rotation.z = s * 0.35;
+      });
     }
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(0.1, 20, 14), mat(0xff3a72)));
-    g.position.set(0.5, 0.62, 0.35);
+    part(new THREE.SphereGeometry(0.1, 20, 14), "#ff3a72");
+    g.position.set(0.5, 0.66, 0.3);
     g.rotation.z = -0.5;
   } else if (id === "leaf") {
-    const m = mat(0x7ed67e);
     for (const s of [-1, 1]) {
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.2, 24, 16), m);
-      leaf.scale.set(1.5, 0.55, 0.35);
-      leaf.position.set(s * 0.22, 0.18, 0);
-      leaf.rotation.z = s * 0.6;
-      g.add(leaf);
+      part(new THREE.SphereGeometry(0.2, 24, 16), "#7ed67e", (m) => {
+        m.scale.set(1.5, 0.55, 0.35); m.position.set(s * 0.22, 0.18, 0); m.rotation.z = s * 0.6;
+      });
     }
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 10), mat(0x5fb85f));
-    stem.position.y = 0.05;
-    g.add(stem);
-    g.position.set(0, 0.9, 0);
+    part(new THREE.CylinderGeometry(0.03, 0.04, 0.22, 10), "#5fb85f", (m) => { m.position.y = 0.05; });
+    g.position.set(0, 0.88, 0);
   } else if (id === "party") {
-    const cone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.6, 28), mat(0x8f7bff));
-    cone.position.y = 0.3;
-    g.add(cone);
-    const pom = new THREE.Mesh(new THREE.SphereGeometry(0.08, 16, 12), mat(0xffe27a));
-    pom.position.y = 0.64;
-    g.add(pom);
+    part(new THREE.ConeGeometry(0.28, 0.6, 28), "#8f7bff", (m) => { m.position.y = 0.3; });
+    part(new THREE.SphereGeometry(0.08, 16, 12), "#ffe27a", (m) => { m.position.y = 0.64; });
     for (let i = 0; i < 3; i++) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.2 - i * 0.06, 0.018, 8, 28), mat(0xffe27a));
-      band.rotation.x = Math.PI / 2;
-      band.position.y = 0.12 + i * 0.16;
-      g.add(band);
+      part(new THREE.TorusGeometry(0.2 - i * 0.06, 0.018, 8, 28), "#ffe27a", (m) => {
+        m.rotation.x = Math.PI / 2; m.position.y = 0.12 + i * 0.16;
+      });
     }
     g.position.set(0, 0.8, 0);
     g.rotation.z = 0.12;
@@ -132,23 +51,16 @@ function makeAccessory(id) {
     for (let i = 0; i < 10; i++) {
       const r = i % 2 ? 0.1 : 0.22;
       const a = (i / 10) * Math.PI * 2 + Math.PI / 2;
-      const x = Math.cos(a) * r;
-      const y = Math.sin(a) * r;
-      i ? shape.lineTo(x, y) : shape.moveTo(x, y);
+      i ? shape.lineTo(Math.cos(a) * r, Math.sin(a) * r) : shape.moveTo(Math.cos(a) * r, Math.sin(a) * r);
     }
     shape.closePath();
-    const star = new THREE.Mesh(
-      new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 }),
-      new THREE.MeshPhysicalMaterial({ color: 0xffd84a, roughness: 0.25, metalness: 0.2, clearcoat: 0.8 }),
-    );
-    g.add(star);
-    g.position.set(-0.45, 0.74, 0.5);
+    part(new THREE.ExtrudeGeometry(shape, { depth: 0.07, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 3 }), "#ffd84a");
+    g.position.set(-0.45, 0.78, 0.52);
     g.rotation.set(-0.5, 0.2, 0.3);
   }
   return g;
 }
 
-// ---------- the creature ----------
 export function createCreature3D(root, { onPoke } = {}) {
   let renderer;
   try {
@@ -158,172 +70,181 @@ export function createCreature3D(root, { onPoke } = {}) {
   }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
   root.innerHTML = "";
   root.appendChild(renderer.domElement);
-  renderer.domElement.setAttribute("role", "img");
-  renderer.domElement.setAttribute("aria-label", "Mochi, a soft pink blob with big sparkly eyes");
-  renderer.domElement.style.display = "block";
+  const canvas = renderer.domElement;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", "Mochi, a soft pink blob with big sparkly eyes");
+  canvas.style.display = "block";
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 50);
-  camera.position.set(0, 0.35, 7.2);
-  camera.lookAt(0, 0.1, 0);
+  camera.position.set(0, 1.25, 7.4);
+  camera.lookAt(0, 1.0, 0);
 
-  // lights: soft sky/ground fill, a warm key, and a pink back rim for that gummy glow
-  scene.add(new THREE.HemisphereLight(0xfff0f5, 0xff9ab8, 0.9));
-  const key = new THREE.DirectionalLight(0xffffff, 1.9);
+  // soft warm light so toon shadows stay pink instead of grey
+  scene.add(new THREE.HemisphereLight(0xfff4f8, 0xffa9c2, 1.6));
+  const key = new THREE.DirectionalLight(0xffffff, 2.4);
   key.position.set(2.5, 4, 5);
   scene.add(key);
-  const rim = new THREE.PointLight(0xff8fb5, 18, 12);
-  rim.position.set(-2.5, 1.5, -2.5);
-  scene.add(rim);
 
   // ground shadow
+  const shadowTex = (() => {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const g = c.getContext("2d");
+    const grad = g.createRadialGradient(64, 64, 2, 64, 64, 64);
+    grad.addColorStop(0, "rgba(120,50,80,0.30)");
+    grad.addColorStop(1, "rgba(120,50,80,0)");
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    return new THREE.CanvasTexture(c);
+  })();
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(2.6, 2.6),
-    new THREE.MeshBasicMaterial({ map: texShadow(), transparent: true, depthWrite: false }),
+    new THREE.PlaneGeometry(1, 1),
+    new THREE.MeshBasicMaterial({ map: shadowTex, transparent: true, depthWrite: false }),
   );
   shadow.rotation.x = -Math.PI / 2;
-  shadow.position.y = -0.64;
+  shadow.position.y = FLOOR + 0.004;
   scene.add(shadow);
 
-  // body
-  const geo = new THREE.SphereGeometry(1, 56, 40);
-  const base = geo.attributes.position.array.slice();
-  const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: BODY_COLOR,
-    roughness: 0.38,
-    clearcoat: 0.7,
-    clearcoatRoughness: 0.25,
-    sheen: 1,
-    sheenColor: new THREE.Color(0xffe3ec),
-    sheenRoughness: 0.5,
-    emissive: new THREE.Color(0xff8fb0),
-    emissiveIntensity: 0.12,
-  });
-  const body = new THREE.Mesh(geo, bodyMat);
-  const pet = new THREE.Group();
-  pet.add(body);
-  scene.add(pet);
-
-  // face lives in a group that squashes along with the body
-  const face = new THREE.Group();
-  pet.add(face);
-
-  const texes = { open: texEyeOpen(), iris: texIris(), shine: texShine(), happy: texHappyEye(), cheek: texCheek() };
-  const eyes = [];
-  const faceZ = (x, y) => Math.sqrt(Math.max(0.05, 1 - x * x - (y / 0.92) ** 2));
-
-  for (const side of [-1, 1]) {
-    const x = side * 0.37;
-    const y = 0.1;
-    const eye = new THREE.Group();
-    const z = faceZ(x, y) + 0.035;
-    eye.position.set(x, y, z);
-    eye.lookAt(x * 2, y * 2, z * 2.2);
-    const plane = (tex, w, h, zo) => {
-      const m = new THREE.Mesh(
-        new THREE.PlaneGeometry(w, h),
-        new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }),
-      );
-      m.position.z = zo;
-      return m;
-    };
-    const baseEye = plane(texes.open, 0.36, 0.44, 0);
-    const iris = plane(texes.iris, 0.3, 0.36, 0.004);
-    const shine = plane(texes.shine, 0.36, 0.44, 0.008);
-    const happy = plane(texes.happy, 0.36, 0.36, 0.004);
-    happy.visible = false;
-    baseEye.renderOrder = 1; iris.renderOrder = 2; shine.renderOrder = 3; happy.renderOrder = 2;
-    eye.add(baseEye, iris, shine, happy);
-    face.add(eye);
-    eyes.push({ group: eye, baseEye, iris, shine, happy, side });
-
-    const cheek = new THREE.Mesh(
-      new THREE.PlaneGeometry(0.34, 0.24),
-      new THREE.MeshBasicMaterial({ map: texes.cheek, transparent: true, depthWrite: false }),
-    );
-    const cx = side * 0.66;
-    const cy = -0.12;
-    const cz = faceZ(cx, cy) + 0.03;
-    cheek.position.set(cx, cy, cz);
-    cheek.lookAt(cx * 2, cy * 2, cz * 2.2);
-    face.add(cheek);
-  }
-
-  // mouth: a thin curved tube (smiles) plus a small dark oval (open mouth)
-  const mouthMat = new THREE.MeshBasicMaterial({ color: 0x3a2236 });
-  let mouthTube = null;
-  const MOUTH_Y = -0.13;
-  function setSmile(curve) {
-    // curve > 0 smile, < 0 frown, in roughly -1..1
-    if (mouthTube) { face.remove(mouthTube); mouthTube.geometry.dispose(); }
-    const pts = [];
-    for (let i = 0; i <= 12; i++) {
-      const t = i / 12;
-      const x = (t - 0.5) * 0.3;
-      const y = MOUTH_Y - Math.sin(t * Math.PI) * 0.06 * curve;
-      pts.push(new THREE.Vector3(x, y, faceZ(x, y) + 0.04));
-    }
-    mouthTube = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.014, 8), mouthMat);
-    face.add(mouthTube);
-  }
-  const oMouth = new THREE.Mesh(new THREE.CircleGeometry(0.06, 24), mouthMat);
-  oMouth.position.set(0, MOUTH_Y - 0.03, faceZ(0, MOUTH_Y) + 0.04);
-  oMouth.visible = false;
-  face.add(oMouth);
-  setSmile(1);
-
-  // accessories sit on a group that follows the top of the head
-  const top = new THREE.Group();
-  pet.add(top);
+  // actor: feet at y = 0, squash and stretch scale about the feet
+  const actor = new THREE.Group();
+  scene.add(actor);
+  let rig = null; // { root, face, headAnchor, arms?, jelly? }
+  let accessoryId = null;
   let accessory = null;
-  function setAccessory(id) {
-    if (accessory) { top.remove(accessory); accessory = null; }
-    if (id) { accessory = makeAccessory(id); top.add(accessory); }
+  let characterName = "Mochi";
+
+  function disposeRig() {
+    if (!rig) return;
+    actor.remove(rig.root);
+    rig = null;
+  }
+
+  // ---------- Mochi blob ----------
+  function buildMochi() {
+    const MS = 1.12;
+    const geo = new THREE.SphereGeometry(1, 56, 40);
+    const rest = new Float32Array(geo.attributes.position.array);
+    for (let i = 0; i < rest.length; i += 3) {
+      let y = rest[i + 1] * 0.92;
+      const egg = 1 + Math.max(0, -y) * 0.07;
+      if (y < -0.55) y = -0.55 + (y + 0.55) * 0.45;
+      rest[i] *= egg;
+      rest[i + 2] *= egg;
+      rest[i + 1] = y;
+    }
+    geo.attributes.position.array.set(rest);
+    geo.attributes.position.needsUpdate = true;
+    geo.computeVertexNormals();
+
+    const inner = new THREE.Group();
+    inner.scale.setScalar(MS);
+    inner.position.y = 0.717 * MS;
+    const body = new THREE.Mesh(geo, toonMat(MOCHI_PINK));
+    withOutline(body, "#b8527a", 0.011);
+    inner.add(body);
+
+    const face = new Face({ center: [0, 0, 0], radii: [1, 0.92, 1], eyeColor: "#9a63d6" });
+    inner.add(face.group);
+
+    // glossy highlight patch, painted on like in anime
+    const hl = new THREE.Mesh(
+      new THREE.CircleGeometry(0.5, 24),
+      new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthWrite: false }),
+    );
+    const s = face.surf(-0.5, 0.5, 0.03);
+    hl.position.copy(s.pos);
+    hl.lookAt(s.pos.clone().add(s.n));
+    hl.rotateZ(0.6);
+    hl.scale.set(0.2, 0.085, 1);
+    hl.renderOrder = 4;
+    inner.add(hl);
+
+    // little arms and feet
+    const arms = [];
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), toonMat("#ff9fba"));
+      arm.scale.set(0.16, 0.26, 0.16);
+      arm.position.set(side * 0.97, -0.12, 0.1);
+      arm.rotation.z = -side * 0.5;
+      withOutline(arm, "#b8527a", 0.014);
+      inner.add(arm);
+      arms.push({ arm, side });
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(1, 20, 16), toonMat("#ff9fba"));
+      foot.scale.set(0.3, 0.15, 0.36);
+      foot.position.set(side * 0.42, -0.66, 0.5);
+      withOutline(foot, "#b8527a", 0.014);
+      inner.add(foot);
+    }
+    const headAnchor = new THREE.Group();
+    inner.add(headAnchor);
+    return { root: inner, face, headAnchor, arms, geo, rest, body, footprint: 1.1, mochi: true, scale: MS };
+  }
+
+  // ---------- custom characters from a spec ----------
+  function buildCustom(spec) {
+    const m = measure(spec.parts);
+    const k = 2.1 / m.height;
+    const holder = new THREE.Group();
+    const { group } = buildParts(spec.parts);
+    group.position.y = -m.minY;
+    holder.add(group);
+    const head = spec.parts[spec.head];
+    const center = [head.p[0], head.p[1] - m.minY, head.p[2]];
+    const face = new Face({ center, radii: head.s, eyeColor: spec.eye, mouth: spec.mouth, eyeScale: 1.35 });
+    holder.add(face.group);
+    const headAnchor = new THREE.Group();
+    headAnchor.position.set(...center);
+    headAnchor.scale.setScalar(Math.min(head.s[0], head.s[1], head.s[2]) * 1.0 + 0.0);
+    holder.add(headAnchor);
+    holder.scale.setScalar(k);
+    holder.rotation.y = spec.yaw || 0;
+    return { root: holder, face, headAnchor, arms: [], footprint: Math.max(0.8, m.radius * k * 1.1), mochi: false };
+  }
+
+  function install(next, name) {
+    disposeRig();
+    rig = next;
+    actor.add(rig.root);
+    characterName = name;
+    const mood = prevMood;
+    rig.face.setMood(mood);
+    applyAccessory();
+    const f = rig.footprint * 2.4;
+    shadow.scale.set(f, f, 1);
+  }
+
+  let prevMood = "idle";
+  function applyAccessory() {
+    if (accessory?.parent) accessory.parent.remove(accessory);
+    accessory = null;
+    if (!accessoryId || !rig) return;
+    accessory = makeAccessory(accessoryId);
+    rig.headAnchor.add(accessory);
+  }
+
+  function setCharacter(spec) {
+    if (!spec) install(buildMochi(), "Mochi");
+    else install(buildCustom(spec), spec.name);
   }
 
   // ---------- state ----------
   let mood = "idle";
   let sleepTimer = null;
   const look = { x: 0, y: 0, tx: 0, ty: 0 };
-  let sq = 0, sv = 0;       // squash spring (positive = taller)
-  let jump = 0, jv = 0;      // hop spring
-  let wiggle = 0;            // extra jiggle energy that fades
-  let blink = 0;
-  let nextBlink = 1.5;
-  let tilt = 0;
+  let sq = 0, sv = 0, jump = 0, jv = 0, wiggle = 0, talking = false;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-  function applyMood() {
-    const open = mood !== "sleepy";
-    for (const e of eyes) {
-      e.baseEye.visible = open && mood !== "happy" && mood !== "eating";
-      e.iris.visible = e.baseEye.visible;
-      e.shine.visible = e.baseEye.visible;
-      e.happy.visible = mood === "happy" || mood === "eating" || mood === "sleepy";
-      e.happy.rotation.z = 0;
-      if (mood === "sleepy") e.happy.scale.set(1, -0.6, 1);
-      else e.happy.scale.set(1, 1, 1);
-    }
-    oMouth.visible = mood === "thinking" || mood === "eating" || mood === "curious";
-    mouthTube.visible = !oMouth.visible || mood === "curious";
-    if (mood === "happy") setSmile(1.7);
-    else if (mood === "hungry") setSmile(-0.9);
-    else if (mood === "sleepy") setSmile(0.1);
-    else setSmile(1);
-    tilt = mood === "curious" ? 0.12 : 0;
-    bodyMat.emissiveIntensity = mood === "happy" ? 0.2 : 0.12;
-  }
+  const foods = [];
 
   function setMood(next) {
     mood = next;
+    prevMood = next;
     root.classList.toggle("thinking", next === "thinking");
-    applyMood();
+    rig?.face.setMood(next);
   }
-  function bounce() { jv += 2.6; sv -= 1.2; wiggle = 1; }
+  function bounce() { jv += 2.4; sv -= 1.1; wiggle = 1; }
   function wake() {
     clearTimeout(sleepTimer);
     if (mood === "sleepy") setMood("idle");
@@ -332,14 +253,12 @@ export function createCreature3D(root, { onPoke } = {}) {
 
   window.addEventListener("pointermove", (e) => {
     if (mood === "sleepy") return;
-    const r = renderer.domElement.getBoundingClientRect();
-    const dx = (e.clientX - (r.left + r.width / 2)) / 260;
-    const dy = (e.clientY - (r.top + r.height * 0.45)) / 260;
-    look.tx = Math.max(-1, Math.min(1, dx));
-    look.ty = Math.max(-1, Math.min(1, -dy));
+    const r = canvas.getBoundingClientRect();
+    look.tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / 260));
+    look.ty = Math.max(-1, Math.min(1, -(e.clientY - (r.top + r.height * 0.45)) / 260));
     wake();
   });
-  renderer.domElement.addEventListener("click", () => {
+  canvas.addEventListener("click", () => {
     wake();
     bounce();
     setMood("happy");
@@ -351,84 +270,111 @@ export function createCreature3D(root, { onPoke } = {}) {
     const w = Math.max(120, root.clientWidth || 260);
     const h = Math.max(120, root.clientHeight || 240);
     renderer.setSize(w, h, false);
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
+    canvas.style.width = "100%";
+    canvas.style.height = "100%";
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
   new ResizeObserver(resize).observe(root);
   resize();
 
-  // ---------- animation ----------
-  const pos = geo.attributes.position;
-  const clock = new THREE.Clock();
+  // food flies from the side into the mouth, then is chewed up
+  function feedFood(spec) {
+    return new Promise((resolve) => {
+      const { group } = buildParts(spec.parts);
+      const m = measure(spec.parts);
+      const k = 0.55 / Math.max(m.height, m.radius * 2);
+      const holder = new THREE.Group();
+      group.position.y = -(m.minY + m.maxY) / 2;
+      holder.add(group);
+      holder.scale.setScalar(k);
+      scene.add(holder);
+      foods.push({ obj: holder, t: 0, k, resolve, chew: 0 });
+      setMood("eating");
+    });
+  }
+
   let running = true;
   document.addEventListener("visibilitychange", () => {
     running = !document.hidden;
     if (running) { clock.getDelta(); loop(); }
   });
+  const clock = new THREE.Clock();
+  const tmp = new THREE.Vector3();
 
   function frame(dt, t) {
-    // springs
-    const breathe = reduce ? 0 : Math.sin(t * (mood === "sleepy" ? 1.2 : 2.2)) * (mood === "sleepy" ? 0.015 : 0.025);
-    const target = breathe + (mood === "thinking" ? Math.sin(t * 6) * 0.015 : 0);
-    sv += (-90 * (sq - target) - 9 * sv) * dt;
+    if (!rig) return;
+    const face = rig.face;
+    // squash and stretch springs
+    const breathe = reduce ? 0 : Math.sin(t * (mood === "sleepy" ? 1.2 : 2.2)) * (mood === "sleepy" ? 0.012 : 0.022);
+    const target = breathe + (mood === "thinking" ? Math.sin(t * 6) * 0.012 : 0);
+    sv += (-95 * (sq - target) - 9 * sv) * dt;
     sq += sv * dt;
     jv += (-70 * jump - 7 * jv) * dt;
     jump += jv * dt;
     wiggle = Math.max(0, wiggle - dt * 0.9);
-    if (mood === "eating") sv += Math.sin(t * 20) * 0.4;
+    if (mood === "eating") sv += Math.sin(t * 20) * 0.3;
+    if (talking) sv += Math.sin(t * 13) * 0.12;
 
-    const sy = 1 + sq + Math.max(0, jump) * 0.15;
+    const sy = 1 + sq + Math.max(0, jump) * 0.12;
     const sxz = 1 / Math.sqrt(Math.max(0.3, sy));
     const lift = Math.max(0, jump) * 0.5;
+    actor.scale.set(sxz, sy, sxz);
+    actor.position.y = FLOOR + lift;
 
-    // blobby deformation: squash, floor flattening, jelly wobble
-    const jelly = wiggle * 0.025 + (mood === "thinking" ? 0.015 : 0);
-    const arr = pos.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      let x = base[i], y = base[i + 1], z = base[i + 2];
-      y *= 0.92;
-      if (y < -0.55) y = -0.55 + (y + 0.55) * 0.45; // soft flat bottom
-      const w = Math.sin(t * 7 + y * 5) * jelly + Math.sin(t * 5.3 + x * 4) * jelly * 0.7;
-      arr[i] = x * sxz * (1 + w);
-      arr[i + 1] = y * sy;
-      arr[i + 2] = z * sxz * (1 + w);
+    // jelly wobble on the blob
+    if (rig.mochi) {
+      const jelly = wiggle * 0.025 + (mood === "thinking" ? 0.01 : 0);
+      const pos = rig.geo.attributes.position;
+      if (jelly > 0.0008 || rig.jellyOn) {
+        const arr = pos.array, rest = rig.rest;
+        for (let i = 0; i < arr.length; i += 3) {
+          const w = jelly > 0.0008 ? Math.sin(t * 7 + rest[i + 1] * 5) * jelly + Math.sin(t * 5.3 + rest[i] * 4) * jelly * 0.7 : 0;
+          arr[i] = rest[i] * (1 + w);
+          arr[i + 1] = rest[i + 1];
+          arr[i + 2] = rest[i + 2] * (1 + w);
+        }
+        pos.needsUpdate = true;
+        rig.geo.computeVertexNormals();
+        rig.jellyOn = jelly > 0.0008;
+      }
+      for (const { arm, side } of rig.arms) {
+        const wave = mood === "happy" || mood === "eating" ? Math.sin(t * 9 + side) * 0.5 - 0.9 : Math.sin(t * 1.6 + side) * 0.06 - 0.5;
+        arm.rotation.z = -side * (0.5 - wave * 0.6) * 1.0;
+      }
+    } else if (!reduce) {
+      rig.root.rotation.z = Math.sin(t * 1.7) * 0.015;
     }
-    pos.needsUpdate = true;
-    geo.computeVertexNormals();
 
-    face.scale.set(sxz, sy, sxz);
-    top.scale.set(sxz, sy, sxz);
-    pet.position.y = lift;
-    pet.rotation.z += (tilt - pet.rotation.z) * Math.min(1, dt * 6);
-    shadow.scale.setScalar(1 - Math.min(0.4, lift * 0.6) + (1 - sy) * 0.3);
-    shadow.material.opacity = 1 - Math.min(0.5, lift);
-
-    // eyes follow the pointer
     look.x += (look.tx - look.x) * Math.min(1, dt * 9);
     look.y += (look.ty - look.y) * Math.min(1, dt * 9);
-    const lx = mood === "thinking" ? 0.5 : look.x;
-    const ly = mood === "thinking" ? 0.8 : mood === "hungry" ? -0.4 : look.y;
-    pet.rotation.y += (look.x * 0.25 - pet.rotation.y) * Math.min(1, dt * 4);
-    for (const e of eyes) {
-      e.iris.position.x = lx * 0.04;
-      e.iris.position.y = ly * 0.05;
-      e.shine.position.x = lx * 0.012;
-      e.shine.position.y = ly * 0.015;
+    actor.rotation.y += (look.x * 0.22 - actor.rotation.y) * Math.min(1, dt * 4);
+    face.update(dt, t, { lookX: look.x, lookY: look.y, talking });
+
+    const sc = rig.footprint * 2.4 * (1 - Math.min(0.4, lift * 0.6));
+    shadow.scale.set(sc, sc, 1);
+    shadow.material.opacity = 1 - Math.min(0.5, lift);
+
+    // flying food
+    for (let i = foods.length - 1; i >= 0; i--) {
+      const f = foods[i];
+      f.t += dt;
+      face.group.updateWorldMatrix(true, false);
+      tmp.copy(face.open.position);
+      face.group.localToWorld(tmp);
+      const T = 0.8;
+      const a = Math.min(1, f.t / T);
+      const e = a * a * (3 - 2 * a);
+      const sx = 1.9, sy0 = 2.0, sz = 1.2;
+      f.obj.position.set(sx + (tmp.x - sx) * e, sy0 + (tmp.y - sy0) * e + Math.sin(a * Math.PI) * 0.5, sz + (tmp.z + 0.1 - sz) * e);
+      f.obj.rotation.y += dt * 3;
+      if (f.t > T) {
+        f.chew += dt;
+        const shrink = Math.max(0, 1 - f.chew / 1.1);
+        f.obj.scale.setScalar(f.k * shrink);
+        if (shrink <= 0) { scene.remove(f.obj); foods.splice(i, 1); f.resolve(); }
+      }
     }
-
-    // blinking
-    nextBlink -= dt;
-    if (nextBlink <= 0) { blink = 0.14; nextBlink = 2 + Math.random() * 3.5; }
-    blink = Math.max(0, blink - dt);
-    const lid = blink > 0 ? 0.1 : 1;
-    for (const e of eyes) e.group.scale.y += (lid - e.group.scale.y) * Math.min(1, dt * 30);
-
-    if (mood === "eating") oMouth.scale.y = 0.6 + Math.abs(Math.sin(t * 9)) * 0.9;
-    else oMouth.scale.y = 1;
-
-    if (accessory && accessory.userData.spin) accessory.rotation.y += dt;
   }
 
   function loop() {
@@ -439,7 +385,17 @@ export function createCreature3D(root, { onPoke } = {}) {
     requestAnimationFrame(loop);
   }
 
-  applyMood();
+  // a sticker-style picture of the current frame (transparent background)
+  function snapshot() {
+    renderer.render(scene, camera);
+    const c = document.createElement("canvas");
+    c.width = canvas.width;
+    c.height = canvas.height;
+    c.getContext("2d").drawImage(canvas, 0, 0);
+    return c;
+  }
+
+  setCharacter(null);
   wake();
   loop();
 
@@ -448,8 +404,13 @@ export function createCreature3D(root, { onPoke } = {}) {
     setMood,
     bounce,
     wake,
-    setAccessory,
+    setCharacter,
+    feedFood,
+    snapshot,
+    setTalking(v) { talking = !!v; },
+    setAccessory(id) { accessoryId = id; applyAccessory(); },
     get mood() { return mood; },
+    get name() { return characterName; },
     renderer,
   };
 }

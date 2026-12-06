@@ -104,5 +104,5 @@ export function createCreature(root, { onPoke } = {}) {
   })();
 
   wake();
-  return { kind: "2d", setMood, bounce, wake, setAccessory() {}, get mood() { return mood; } };
+  return { kind: "2d", setMood, bounce, wake, setAccessory() {}, setCharacter() {}, setTalking() {}, snapshot() { return null; }, feedFood() { return new Promise((r) => setTimeout(r, 1500)); }, get mood() { return mood; } };
 }
