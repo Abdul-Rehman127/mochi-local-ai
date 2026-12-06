@@ -131,3 +131,30 @@ h1 { margin: 0; font-size: 1.3rem; letter-spacing: 0.04em; }
 @media (prefers-reduced-motion: reduce) {
   .body-wrap { animation: none !important; }
 }
+
+.munch .mouth { fill: #3b2a36; animation: chew 0.35s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes chew { 0%,100% { transform: scaleY(1); } 50% { transform: scaleY(0.45); } }
+
+#feed-row { display: flex; align-items: center; gap: 10px; padding: 4px 0 8px; font-size: 0.85rem; color: var(--soft); }
+#feed-btn {
+  background: var(--card); color: var(--ink); border: 1px dashed var(--accent);
+  border-radius: 999px; padding: 8px 14px; font: inherit; font-size: 0.9rem; cursor: pointer;
+}
+body.dragging #creature { transform: scale(1.08); filter: drop-shadow(0 0 14px var(--accent)); }
+body.dragging::after {
+  content: "Drop your PDF to feed Mochi"; position: fixed; left: 0; right: 0; bottom: 90px;
+  text-align: center; color: var(--accent-ink); font-weight: 700; pointer-events: none;
+}
+
+.steps { display: flex; flex-direction: column; gap: 8px; align-self: stretch; max-width: 100%; }
+.step {
+  display: flex; gap: 10px; align-items: flex-start;
+  background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px;
+}
+.step .n {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent);
+  color: var(--accent-ink); font-weight: 800; font-size: 0.85rem; display: grid; place-items: center;
+}
+.msg .lead { margin-bottom: 8px; }
+.msg.cards { background: none; padding: 0; max-width: 100%; align-self: stretch; }
+.msg.cards .lead { background: var(--theirs); padding: 8px 14px; border-radius: 18px; border-bottom-left-radius: 6px; display: inline-block; }

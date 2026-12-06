@@ -33,6 +33,7 @@ const MOUTHS = {
   thinking: "M104 132 Q110 128 116 132 Q110 140 104 132",
   sleepy: "M100 132 Q110 136 120 132",
   curious: "M98 132 Q110 128 122 134",
+  eating: "M98 128 Q110 150 122 128 Q110 134 98 128 Z",
 };
 
 export function createCreature(root, { onPoke } = {}) {
@@ -45,9 +46,10 @@ export function createCreature(root, { onPoke } = {}) {
 
   function setMood(next) {
     mood = next;
-    root.classList.remove("thinking", "sleepy");
+    root.classList.remove("thinking", "sleepy", "munch");
     if (next === "thinking") root.classList.add("thinking");
     if (next === "sleepy") root.classList.add("sleepy");
+    if (next === "eating") root.classList.add("munch");
     mouth.setAttribute("d", MOUTHS[next] || MOUTHS.idle);
     if (next === "thinking") look(0, -5);
   }
