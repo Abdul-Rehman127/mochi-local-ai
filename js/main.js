@@ -2,6 +2,7 @@ import { createCreature } from "./creature.js";
 import { createCreature3D } from "./creature3d.js";
 import { sound } from "./sound.js";
 import { loadMemory, saveMemory, ONBOARDING, forgetEverything } from "./memory.js";
+import { loadPet, savePet, checkIn, tick, feed as feedPet, addStars, isHungry, moodWord, buy, equip, ITEMS } from "./pet.js";
 import { extractText, chunkText, MAX_BYTES } from "./pdf.js";
 import { MODELS, buildSystemPrompt, createLLMBrain, createDemoBrain, hasWebGPU } from "./brain.js";
 
@@ -21,6 +22,7 @@ let memory = loadMemory();
 let brain = null;
 let history = []; // { role: "user" | "assistant", content }
 let busy = false;
+const pet = loadPet();
 let doc = null; // { name, notes: [] } once a PDF has been fed
 let mode = "chat"; // or "homework"
 
@@ -102,6 +104,73 @@ const STARTERS = [
   "Help me decide something",
 ];
 
+// ---------- pet status ----------
+function restMood() { return isHungry(pet) ? "hungry" : "idle"; }
+
+function renderStatus() {
+  const fill = $("hunger-fill");
+  fill.style.width = `${Math.round(pet.hunger)}%`;
+  fill.classList.toggle("low", isHungry(pet));
+  $("mood-word").textContent = moodWord(pet);
+  $("stars").textContent = `\u2605 ${pet.stars}`;
+}
+
+let lastSnack = 0;
+$("snack").addEventListener("click", () => {
+  const now = Date.now();
+  if (now - lastSnack < 20_000) {
+    addMessage("mochi", "Mmm, still chewing the last one! Give me a moment.");
+    return;
+  }
+  lastSnack = now;
+  feedPet(pet, 25);
+  renderStatus();
+  creature.setMood("eating");
+  sound.poke();
+  setTimeout(() => {
+    creature.setMood(restMood());
+    if (!busy) addMessage("mochi", pet.hunger >= 95 ? "I'm so full and happy now!" : "Nom! Thank you, that was tasty.");
+  }, 1800);
+});
+
+function renderWardrobe() {
+  $("wardrobe-stars").textContent = `You have \u2605 ${pet.stars}. Chat, feed PDFs and visit each day to earn more.`;
+  const box = $("items");
+  box.innerHTML = "";
+  const row = (name, right, on) => {
+    const d = document.createElement("div");
+    d.className = "item" + (on ? " on" : "");
+    const n = document.createElement("span");
+    n.textContent = name;
+    d.append(n, right);
+    box.appendChild(d);
+  };
+  const btn = (label, disabled, fn) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = label;
+    b.disabled = disabled;
+    b.addEventListener("click", fn);
+    return b;
+  };
+  row("Nothing", btn(pet.equipped ? "Wear" : "Wearing", !pet.equipped, () => { equip(pet, null); creature.setAccessory(null); renderWardrobe(); }), !pet.equipped);
+  for (const it of ITEMS) {
+    if (pet.owned.includes(it.id)) {
+      const on = pet.equipped === it.id;
+      row(it.name, btn(on ? "Wearing" : "Wear", on, () => { equip(pet, it.id); creature.setAccessory(it.id); sound.poke(); creature.bounce(); renderWardrobe(); }), on);
+    } else {
+      const afford = pet.stars >= it.cost;
+      row(`${it.name} (\u2605 ${it.cost})`, btn("Buy", !afford, () => {
+        if (buy(pet, it.id)) { creature.setAccessory(it.id); sound.done(); creature.bounce(); renderStatus(); renderWardrobe(); }
+      }), false);
+    }
+  }
+}
+$("wardrobe-btn").addEventListener("click", () => { renderWardrobe(); $("wardrobe").classList.remove("hidden"); });
+$("wardrobe-close").addEventListener("click", () => $("wardrobe").classList.add("hidden"));
+
+setInterval(() => { tick(pet, 1); renderStatus(); if (creature.mood === "idle" && isHungry(pet)) creature.setMood("hungry"); }, 60_000);
+
 function showStarters() {
   showChips(STARTERS, (label) => submit(label));
 }
@@ -136,10 +205,12 @@ async function submit(text) {
     renderReply(bubble, finalText);
     history.push({ role: "assistant", content: finalText });
     mode = "chat"; // homework steps apply to one question at a time
+    addStars(pet, 1);
+    renderStatus();
     creature.setMood("happy");
     creature.bounce();
     sound.done();
-    setTimeout(() => creature.setMood("idle"), 1400);
+    setTimeout(() => creature.setMood(restMood()), 1400);
   } catch (err) {
     console.error(err);
     bubble.textContent = "Oh no, my brain tripped over something. Try again in a moment?";
@@ -173,7 +244,7 @@ function runOnboarding(step = 0) {
     creature.setMood("happy");
     creature.bounce();
     sound.hello();
-    setTimeout(() => creature.setMood("idle"), 1400);
+    setTimeout(() => creature.setMood(restMood()), 1400);
     showStarters();
     setBusy(false);
     return;
@@ -198,8 +269,12 @@ function runOnboarding(step = 0) {
   }
 }
 
-function greetReturning() {
-  addMessage("mochi", `Welcome back, ${memory.name}! What shall we do today?`);
+function greetReturning(visit) {
+  let line = `Welcome back, ${memory.name}! What shall we do today?`;
+  if (visit && visit.hoursAway > 6 && isHungry(pet)) line = `${memory.name}, you're back! I missed you, and my tummy is rumbly. Could I have a snack?`;
+  else if (visit && visit.streak > 1) line += ` That's ${visit.streak} days in a row!`;
+  if (visit && visit.bonus) line += ` I saved you ${visit.bonus} bonus stars.`;
+  addMessage("mochi", line);
   sound.hello();
   showStarters();
   setBusy(false);
@@ -207,7 +282,11 @@ function greetReturning() {
 
 function start() {
   loader.classList.add("hidden");
-  if (memory.name) greetReturning();
+  const visit = checkIn(pet);
+  creature.setAccessory(pet.equipped);
+  renderStatus();
+  if (isHungry(pet)) creature.setMood("hungry");
+  if (memory.name) greetReturning(visit);
   else runOnboarding(0);
 }
 
@@ -261,12 +340,15 @@ async function feed(file) {
     if (read < pages) finalText += `\nI only read the first ${read} of ${pages} pages.`;
     renderReply(status, finalText);
     history.push({ role: "assistant", content: finalText });
+    feedPet(pet, 30);
+    addStars(pet, 5);
+    renderStatus();
     const follow = addMessage("mochi", "That was yummy! Ask me anything about it.");
     follow.scrollIntoView({ block: "end" });
     creature.setMood("happy");
     creature.bounce();
     sound.done();
-    setTimeout(() => creature.setMood("idle"), 1400);
+    setTimeout(() => creature.setMood(restMood()), 1400);
   } catch (err) {
     console.error(err);
     status.textContent = "Oh no, I couldn't read that one. Want to try another PDF?";
@@ -345,3 +427,25 @@ $("mute").addEventListener("click", () => {
 if (params.has("reset")) forgetEverything();
 memory = loadMemory();
 if (DEMO) $("loader-text").textContent = "Demo mode: no model is downloaded, Mochi just uses a tiny script.";
+
+// ---------- install as an app + offline ----------
+let installEvent = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installEvent = e;
+  $("install").hidden = false;
+});
+$("install").addEventListener("click", async () => {
+  if (!installEvent) return;
+  installEvent.prompt();
+  await installEvent.userChoice;
+  installEvent = null;
+  $("install").hidden = true;
+});
+window.addEventListener("appinstalled", () => { $("install").hidden = true; });
+
+if ("serviceWorker" in navigator && location.protocol !== "file:") {
+  navigator.serviceWorker.register("sw.js").catch((err) => console.warn("Offline mode unavailable:", err));
+}
+// Ask the browser not to throw away the downloaded brain when disk space is low.
+navigator.storage?.persist?.().catch(() => {});

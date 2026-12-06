@@ -6,13 +6,28 @@
   <title>Mochi</title>
   <meta name="description" content="A tiny friendly AI companion that runs entirely in your browser.">
   <link rel="stylesheet" href="css/style.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#ff9fb8">
 </head>
 <body>
   <main id="app">
     <header>
       <h1>Mochi</h1>
-      <button id="mute" type="button" aria-label="Toggle sound" title="Sound on/off">sound: on</button>
+      <div class="head-btns">
+        <button id="install" type="button" hidden>Install app</button>
+        <button id="mute" type="button" aria-label="Toggle sound" title="Sound on/off">sound: on</button>
+      </div>
     </header>
+
+    <div id="status" aria-label="Mochi's status">
+      <div class="stat"><span>Tummy</span><div class="meter"><div id="hunger-fill"></div></div></div>
+      <div id="mood-word" class="pill">happy</div>
+      <div id="stars" class="pill" title="Stars you have earned">&#9733; 0</div>
+      <button id="snack" type="button" class="pill action">Snack</button>
+      <button id="wardrobe-btn" type="button" class="pill action">Wardrobe</button>
+    </div>
 
     <section id="stage" aria-label="Mochi">
       <div id="creature"></div>
@@ -33,6 +48,15 @@
       <button id="send" type="submit" disabled>Send</button>
     </form>
   </main>
+
+  <div id="wardrobe" class="hidden" role="dialog" aria-label="Wardrobe">
+    <div class="card">
+      <h2>Wardrobe</h2>
+      <p id="wardrobe-stars"></p>
+      <div id="items"></div>
+      <button id="wardrobe-close" type="button" class="chip">Close</button>
+    </div>
+  </div>
 
   <div id="loader">
     <div class="card">

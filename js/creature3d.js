@@ -125,7 +125,7 @@ function makeAccessory(id) {
       band.position.y = 0.12 + i * 0.16;
       g.add(band);
     }
-    g.position.set(0, 0.82, 0);
+    g.position.set(0, 0.8, 0);
     g.rotation.z = 0.12;
   } else if (id === "star") {
     const shape = new THREE.Shape();
@@ -142,8 +142,8 @@ function makeAccessory(id) {
       new THREE.MeshPhysicalMaterial({ color: 0xffd84a, roughness: 0.25, metalness: 0.2, clearcoat: 0.8 }),
     );
     g.add(star);
-    g.position.set(-0.5, 0.65, 0.4);
-    g.rotation.z = 0.3;
+    g.position.set(-0.45, 0.74, 0.5);
+    g.rotation.set(-0.5, 0.2, 0.3);
   }
   return g;
 }
@@ -399,8 +399,7 @@ export function createCreature3D(root, { onPoke } = {}) {
     geo.computeVertexNormals();
 
     face.scale.set(sxz, sy, sxz);
-    top.position.y = 0.92 * sy - 0.02;
-    top.scale.set(sxz, 1, sxz);
+    top.scale.set(sxz, sy, sxz);
     pet.position.y = lift;
     pet.rotation.z += (tilt - pet.rotation.z) * Math.min(1, dt * 6);
     shadow.scale.setScalar(1 - Math.min(0.4, lift * 0.6) + (1 - sy) * 0.3);
