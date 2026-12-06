@@ -5,7 +5,8 @@ import { voice } from "./voice.js";
 import { loadMemory, saveMemory, ONBOARDING, forgetEverything } from "./memory.js";
 import { loadPet, checkIn, tick, feed as feedPet, addStars, isHungry, moodWord, buy, equip, ITEMS } from "./pet.js";
 import { extractText, chunkText, MAX_BYTES } from "./pdf.js";
-import { MODELS, buildSystemPrompt, createLLMBrain, createDemoBrain, hasWebGPU } from "./brain.js";
+import { MODELS, buildSystemPrompt, createLLMBrain, createDemoBrain, hasWebGPU, recommendModel, previousLoadCrashed } from "./brain.js";
+import { needsCare, CARE_MESSAGE } from "./safety.js";
 import { RIDDLES, RPS, rpsResult, WORDS, scoreGuess, todaysWonder, FEELINGS, saveFeeling, recentDays, lowStreak, dailyDone, markDaily } from "./games.js";
 import { loadStudio, saveStudio, design, keepCharacter, keepFood } from "./studio.js";
 import { sanitizeCharacter, sanitizeFood } from "./spec.js";
@@ -350,6 +351,15 @@ async function submit(text) {
   text = text.trim();
   if (!text || busy || !brain) return;
 
+  // a fixed, kind message comes first, before any game, mode or model
+  if (needsCare(text)) {
+    addMessage("me", text);
+    creature.setMood("curious");
+    say(CARE_MESSAGE);
+    settle(3000);
+    return;
+  }
+
   if (game) { addMessage("me", text); game.handle(text); return; }
   chips.innerHTML = "";
 
@@ -365,7 +375,7 @@ async function submit(text) {
 
   addMessage("me", text);
   history.push({ role: "user", content: text });
-  history = history.slice(-12);
+  history = history.slice(-8);
 
   setBusy(true);
   creature.setMood("thinking");
@@ -484,7 +494,7 @@ function runOnboarding(step = 0) {
 
 function greetReturning(visit) {
   let line = `Welcome back, ${memory.name}! What shall we do today?`;
-  if (visit && visit.hoursAway > 6 && isHungry(pet)) line = `${memory.name}, you're back! I missed you, and my tummy is rumbly. Could I have a snack?`;
+  if (visit && visit.hoursAway > 6 && isHungry(pet)) line = `${memory.name}, you're back! my tummy is a little rumbly. Could I have a snack?`;
   else if (visit && visit.streak > 1) line += ` That's ${visit.streak} days in a row!`;
   if (visit && visit.bonus) line += ` I saved you ${visit.bonus} bonus stars.`;
   if (isBedtime()) line = `*yawn* It's pretty late, ${memory.name}. I'm a little sleepy, but I'm happy you're here.`;
@@ -737,6 +747,24 @@ for (const m of MODELS) {
 
 function setLoaderText(t) { $("loader-note").textContent = t; }
 
+// pick a sensible brain for this device before the person presses Wake up
+if (!DEMO && hasWebGPU()) {
+  recommendModel().then(({ id, why }) => {
+    let pick = id;
+    const crashed = previousLoadCrashed();
+    if (crashed) {
+      // last load never finished: step down one size
+      const order = MODELS.map((m) => m.id);
+      const i = order.indexOf(crashed);
+      pick = order[Math.min(order.length - 1, Math.max(i + 1, order.indexOf(id)))];
+      setLoaderText("Last time Mochi's page restarted while waking up, so I picked a smaller brain this time.");
+    } else {
+      setLoaderText(`Picked for your device (${why}). You can change it above.`);
+    }
+    select.value = pick;
+  });
+}
+
 $("wake").addEventListener("click", async () => {
   sound.poke(); // unlocks audio on first click
   const wake = $("wake");
@@ -770,6 +798,20 @@ $("wake").addEventListener("click", async () => {
     wake.disabled = false;
   }
 });
+
+let calm = false;
+try { calm = localStorage.getItem("mochi.calm") === "1"; } catch { /* ignore */ }
+function applyCalm() {
+  document.body.classList.toggle("calm", calm);
+  creature.setCalm(calm);
+  $("calm-btn").textContent = `calm: ${calm ? "on" : "off"}`;
+}
+$("calm-btn").addEventListener("click", () => {
+  calm = !calm;
+  try { localStorage.setItem("mochi.calm", calm ? "1" : "0"); } catch { /* ignore */ }
+  applyCalm();
+});
+applyCalm();
 
 $("mute").addEventListener("click", () => {
   sound.setEnabled(!sound.enabled);

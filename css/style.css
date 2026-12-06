@@ -190,7 +190,7 @@ body[data-time="night"] #sky::after { content: ""; position: absolute; right: 18
 body[data-time="day"] #sky::after, body[data-time="morning"] #sky::after { content: ""; position: absolute; right: 16%; top: 12%; width: 30px; height: 30px; border-radius: 50%; background: #ffe27a; box-shadow: 0 0 22px 8px rgba(255, 226, 122, 0.55); }
 body[data-time="evening"] #sky::after { content: ""; position: absolute; left: 14%; bottom: 18%; width: 40px; height: 40px; border-radius: 50%; background: #ff9b6b; box-shadow: 0 0 26px 10px rgba(255, 155, 107, 0.5); }
 
-#voice-btn { background: none; border: 1px solid var(--line); color: var(--soft); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.8rem; cursor: pointer; }
+#voice-btn, #calm-btn { background: none; border: 1px solid var(--line); color: var(--soft); border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.8rem; cursor: pointer; }
 #mic-btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 0 16px; font: inherit; cursor: pointer; }
 #mic-btn.on { background: var(--accent); color: var(--accent-ink); }
 .chip.strong { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 700; }
@@ -219,3 +219,5 @@ body[data-time="evening"] #sky::after { content: ""; position: absolute; left: 1
   #creature { width: 250px; height: 210px; }
   #status { padding: 2px 0; }
 }
+
+body.calm *, body.calm *::before, body.calm *::after { animation-duration: 0.001ms !important; transition-duration: 0.001ms !important; }
