@@ -10,10 +10,17 @@ creature with big eyes, gentle sounds, and a few buttons to start with.
 
 ## What Mochi can do
 
-- **Looks:** a squishy 3D blob with big anime eyes that follow your cursor, jiggles when poked, blinks, and falls asleep. If your browser has no WebGL it falls back to a flat 2D version.
-- **Pet side:** a tummy meter that slowly drains (never anything worse than a sad, hungry face), a snack button, stars earned by chatting, feeding PDFs and visiting daily, and a wardrobe of unlockable accessories (bow, leaf sprout, party hat, star clip).
-- **Helper side:** gentle chat, homework help in numbered steps, and PDF feeding.
-- **Installable and offline:** after the first visit it can be installed as an app and works without internet (the brain is cached in your browser).
+- **Looks:** a squishy 3D toy with a soft toon shading, rose outline, big anime eyes that follow your cursor, little arms and feet, and a cat-mouth face. It jiggles when poked, blinks, hops, and falls asleep. Without WebGL it falls back to a flat 2D version.
+- **Studio (AI designer):** ask the AI to design a new friend ("a smiley horse with a big mane"), then change it ("make it purple with a bow") or design a new treat ("a rice ball"). The model writes a small JSON description that is forced to match a schema (WebLLM structured output), and the app builds it from simple 3D shapes. Friends and treats are saved in your browser.
+- **Pet side:** a tummy meter that slowly drains (never worse than a sad, hungry face), a Snack button (food flies into its mouth), stars, and a wardrobe of accessories.
+- **Helper side:** gentle chat, homework help in numbered step cards, and PDF feeding with an optional read-aloud.
+- **Voice:** Mochi can speak with the browser's built-in voice, and you can talk to it with the Talk button (in Chrome, listening sends audio to a cloud speech service, only while you hold a recording open).
+- **Teach Mochi:** you explain something and Mochi asks curious questions back.
+- **Daily wonder, riddles, rock paper scissors, guess-the-word:** small games that earn stars.
+- **Mood check-in:** a private diary stored only on your device, with a gentle nudge to talk to someone you trust after a few low days.
+- **Time-of-day room:** the sky behind Mochi changes from morning to night, and Mochi gets sleepy late at night.
+- **Photo mode:** a sticker picture of your character to save.
+- **Installable and offline:** after the first visit it can be installed as an app and works without internet.
 
 ## Try it
 
@@ -52,12 +59,17 @@ Enable **GitHub Pages** for this repository (Settings, Pages, deploy from the `m
 - `js/brain.js` loads a small model through WebLLM in a background worker and builds Mochi's personality prompt.
 - `js/memory.js` stores your name and preferences in `localStorage` and feeds them back into each chat.
 - `js/pdf.js` reads PDFs with pdf.js and cuts them into small pieces. Mochi takes notes on each piece, then answers questions from those notes.
-- `js/creature3d.js` is the 3D blob (three.js, vendored in `vendor/` so it works offline). `js/creature.js` is the 2D fallback.
+- `js/creature3d.js` is the 3D stage (three.js, vendored in `vendor/`), `js/look.js` the toon and outline look, `js/face.js` the face, `js/creature.js` the 2D fallback.
+- `js/spec.js` validates and builds AI-designed characters and foods, `js/presets.js` has hand-made ones, `js/studio.js` prompts the model.
+- `js/games.js` has riddles, games, wonders and the diary, `js/voice.js` speech, `js/room.js` the day/night room.
 - `js/pet.js` holds hunger, stars and the wardrobe. `sw.js` and `manifest.webmanifest` make it installable.
 - `js/sound.js` makes soft sounds with the Web Audio API, no audio files.
 
 ## Honest limits
 
+- **The AI designer is a toy maker.** A small 3B model assembling shapes makes cute but simple creatures, and sometimes odd ones. If its answer is unusable, Mochi says so and offers the closest hand-made one. Bigger models draw better.
+- **Small-model facts:** Mochi can be wrong, especially about facts. Treat it as a friendly helper, not an authority.
+- **Mood diary:** Mochi is not a therapist. It is a small AI and says so.
 - PDFs: only text is read (scans and pictures are not), up to 40 pages, and only the first few thousand words get noted, so very long files are partly covered.
 - It is a small model. It can be wrong or ramble, and Mochi says so when unsure. Do not rely on it for serious decisions.
 - It needs a WebGPU-capable browser. Safari and Firefox support is limited.
@@ -70,9 +82,10 @@ Enable **GitHub Pages** for this repository (Settings, Pages, deploy from the `m
 - [x] Pet care: hunger, moods, stars and unlockable accessories
 - [x] 3D squishy creature
 - [x] Installable as an app (PWA) and offline caching
-- [ ] Voice: Mochi talks and listens
-- [ ] Mini-games and a daily wonder question
-- [ ] Teach Mochi: explain something to it and it asks questions back
+- [x] Voice, Teach Mochi, daily wonder, mini-games, mood diary, read-aloud, day/night room, photo mode
+- [x] AI character and treat designer (Studio)
+- [ ] Share a designed character as a link or file
+- [ ] Better horse: more animals and a part library for the designer
 
 ## License
 
