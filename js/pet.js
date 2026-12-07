@@ -22,12 +22,16 @@ const fresh = () => ({
   lastDay: "",
   streak: 0,
   fed: 0,
+  species: "mochi",
+  picked: false,
 });
 
 export function loadPet() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...fresh(), ...JSON.parse(raw) } : fresh();
+    const p = raw ? { ...fresh(), ...JSON.parse(raw) } : fresh();
+    if (p.species === "pip") p.species = "boo"; // Pip the duckling became Boo the ghost
+    return p;
   } catch {
     return fresh();
   }

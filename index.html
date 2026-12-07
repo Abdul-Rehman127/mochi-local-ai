@@ -2,62 +2,137 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Mochi</title>
-  <meta name="description" content="A tiny friendly AI companion that runs entirely in your browser.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nibble</title>
+  <meta name="description" content="A tiny friendly companion that lives on your computer. Private, free and works offline.">
   <link rel="stylesheet" href="css/style.css">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="icon" type="image/svg+xml" href="icons/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <meta name="theme-color" content="#ff9fb8">
+  <meta name="theme-color" content="#fffdf9">
 </head>
 <body>
-  <main id="app">
-    <header>
-      <h1>Mochi</h1>
-      <div class="head-btns">
-        <button id="install" type="button" hidden>Install app</button>
-        <button id="voice-btn" type="button" hidden>voice: off</button>
-        <button id="calm-btn" type="button" title="Calmer animations">calm: off</button>
-        <button id="mute" type="button" aria-label="Toggle sound" title="Sound on/off">sound: on</button>
+  <!-- little icons used around the app -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path fill="currentColor" d="M10 2.5c.5 4.3 2.3 6.5 6.5 7-4.2.5-6 2.7-6.5 7-.5-4.3-2.3-6.5-6.5-7 4.2-.5 6-2.7 6.5-7Zm8.2 11c.3 2.3 1.2 3.4 3.3 3.7-2.1.3-3 1.4-3.3 3.7-.3-2.3-1.2-3.4-3.3-3.7 2.1-.3 3-1.4 3.3-3.7Z"/></symbol>
+    <symbol id="i-hug" viewBox="0 0 24 24"><path fill="currentColor" d="M12 4.5a3.2 3.2 0 1 0 0 6.4 3.2 3.2 0 0 0 0-6.4ZM3 12.5c0-1 .9-1.7 1.8-1.4l3.2 1.1c.7.2 1.2.9 1.2 1.6v5.2c0 .8-.7 1.4-1.5 1.3C4.9 19.9 3 17.2 3 12.5Zm18 0c0 4.7-1.9 7.4-4.7 7.8-.8.1-1.5-.5-1.5-1.3v-5.2c0-.7.5-1.4 1.2-1.6l3.2-1.1c.9-.3 1.8.4 1.8 1.4Z"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path fill="currentColor" d="M18.5 3.2a1 1 0 0 1 1.2 1V16a3.3 3.3 0 1 1-1.8-3V7.2L10.3 9v9.1a3.3 3.3 0 1 1-1.8-3V6.3c0-.5.3-.9.8-1l9.2-2.1Z"/></symbol>
+    <symbol id="i-peek" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.5c-3.3 0-6 2.6-6 5.9V20l2.2-1.7L10 20l2-1.7L14 20l1.8-1.7L18 20V9.4c0-3.3-2.7-5.9-6-5.9Zm-2.2 5a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm4.4 0a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Z"/></symbol>
+    <symbol id="i-dice" viewBox="0 0 24 24"><path fill="currentColor" d="M7 3.5h10A3.5 3.5 0 0 1 20.5 7v10a3.5 3.5 0 0 1-3.5 3.5H7A3.5 3.5 0 0 1 3.5 17V7A3.5 3.5 0 0 1 7 3.5Zm1.5 4a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Zm7 6.6a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4ZM12 10.8a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4Z"/></symbol>
+    <symbol id="i-bulb" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5a6.5 6.5 0 0 0-3.7 11.8c.5.4.7.9.7 1.5v.2h6v-.2c0-.6.2-1.1.7-1.5A6.5 6.5 0 0 0 12 2.5ZM9.5 18.5h5a.8.8 0 0 1 0 1.6h-5a.8.8 0 0 1 0-1.6Zm1 2.8h3a.8.8 0 0 1 0 1.2h-3a.8.8 0 0 1 0-1.2Z"/></symbol>
+    <symbol id="i-snack" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.2c-4.9 0-8.8 3.7-8.8 8.4s3.9 8.2 8.8 8.2 8.8-3.6 8.8-8.2S16.9 3.2 12 3.2Zm-3.4 5a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Zm5.6 1.2a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4Zm-2.6 5.4a1.3 1.3 0 1 1 0 2.6 1.3 1.3 0 0 1 0-2.6Z"/></symbol>
+    <symbol id="i-hat" viewBox="0 0 24 24"><path fill="currentColor" d="M12 3.5a2 2 0 0 0-2 2c0 .9.5 1.5 1.1 1.9L3.2 14c-1 .8-.4 2.5.9 2.5h15.8c1.3 0 1.9-1.7.9-2.5l-7.9-6.6c.6-.4 1.1-1 1.1-1.9a2 2 0 0 0-2-2Z"/></symbol>
+    <symbol id="i-cam" viewBox="0 0 24 24"><path fill="currentColor" d="M8.5 4.5 7.3 6.5H5.5A2.5 2.5 0 0 0 3 9v8.5A2.5 2.5 0 0 0 5.5 20h13a2.5 2.5 0 0 0 2.5-2.5V9a2.5 2.5 0 0 0-2.5-2.5h-1.8l-1.2-2h-7Zm3.5 5a3.7 3.7 0 1 1 0 7.4 3.7 3.7 0 0 1 0-7.4Z"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path fill="currentColor" d="M7 2.5A2.5 2.5 0 0 0 4.5 5v14A2.5 2.5 0 0 0 7 21.5h10a2.5 2.5 0 0 0 2.5-2.5V8.4a2.5 2.5 0 0 0-.7-1.7l-3.5-3.5a2.5 2.5 0 0 0-1.8-.7H7Zm1.5 10h7a.9.9 0 1 1 0 1.8h-7a.9.9 0 1 1 0-1.8Zm0 3.4h5a.9.9 0 1 1 0 1.8h-5a.9.9 0 1 1 0-1.8Z"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><path fill="currentColor" d="M10.3 2.8h3.4l.5 2.4c.5.2 1 .5 1.5.8l2.3-.8 1.7 3-1.8 1.6c.1.5.1 1.1 0 1.6l1.8 1.6-1.7 3-2.3-.8c-.5.3-1 .6-1.5.8l-.5 2.4h-3.4l-.5-2.4c-.5-.2-1-.5-1.5-.8l-2.3.8-1.7-3 1.8-1.6a5 5 0 0 1 0-1.6L4.3 8.2l1.7-3 2.3.8c.5-.3 1-.6 1.5-.8l.5-2.4ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2.5a3.5 3.5 0 0 0-3.5 3.5v5.5a3.5 3.5 0 0 0 7 0V6A3.5 3.5 0 0 0 12 2.5Zm-6.2 8.7a.9.9 0 0 0-1.8.2 8 8 0 0 0 7.1 7.9V21.5H9.5a.9.9 0 0 0 0 1.8h5a.9.9 0 0 0 0-1.8h-1.6v-2.2A8 8 0 0 0 20 11.4a.9.9 0 0 0-1.8-.2 6.2 6.2 0 0 1-12.4 0Z"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path fill="currentColor" d="M3.4 3.6a1 1 0 0 1 1.1-.2l16 8a1 1 0 0 1 0 1.8l-16 8a1 1 0 0 1-1.4-1.2L5.8 13H12a1 1 0 1 0 0-2H5.8L3.1 4.8a1 1 0 0 1 .3-1.2Z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path fill="currentColor" d="m12 2.8 2.8 5.9 6.4.9-4.7 4.5 1.2 6.4L12 17.4l-5.7 3.1 1.2-6.4L2.8 9.6l6.4-.9L12 2.8Z"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path fill="currentColor" d="M12 21s-8.5-5.1-8.5-11.3A4.7 4.7 0 0 1 12 7a4.7 4.7 0 0 1 8.5 2.7C20.5 15.9 12 21 12 21Z"/></symbol>
+  </svg>
+
+  <!-- soft decorations behind everything -->
+  <div id="bg" aria-hidden="true">
+    <svg class="cloud c1" viewBox="0 0 160 70"><path fill="currentColor" d="M36 62c-17 0-30-9-30-22s11-22 26-22c4-12 17-18 30-18 17 0 30 9 34 22 3-1 6-1 8-1 17 0 28 10 28 22s-11 19-28 19H36Z"/></svg>
+    <svg class="cloud c2" viewBox="0 0 160 70"><path fill="currentColor" d="M36 62c-17 0-30-9-30-22s11-22 26-22c4-12 17-18 30-18 17 0 30 9 34 22 3-1 6-1 8-1 17 0 28 10 28 22s-11 19-28 19H36Z"/></svg>
+    <svg class="cloud c3" viewBox="0 0 160 70"><path fill="currentColor" d="M36 62c-17 0-30-9-30-22s11-22 26-22c4-12 17-18 30-18 17 0 30 9 34 22 3-1 6-1 8-1 17 0 28 10 28 22s-11 19-28 19H36Z"/></svg>
+    <svg class="hills" viewBox="0 0 1200 220" preserveAspectRatio="none"><path class="h1" d="M0 120C150 60 300 70 460 110s330 70 480 20 190-40 260-20v110H0Z"/><path class="h2" d="M0 170c140-40 280-50 440-20s300 50 460 10 220-30 300-8v68H0Z"/></svg>
+  </div>
+
+  <main id="app" hidden>
+    <section id="stage-card" aria-label="Mochi's home">
+      <div class="stage-top">
+        <div class="brand"><span class="logo" aria-hidden="true"></span><h1 id="brand-name">Mochi</h1><button id="friend-btn" type="button" class="chip friend-chip" aria-label="Choose your friend">Friends</button><button id="room-btn" type="button" class="chip friend-chip" aria-pressed="true">Cozy room</button></div>
+        <div class="stats">
+          <div class="tummy" title="Mochi's tummy"><span class="lbl">Tummy</span><div class="meter" role="meter" aria-label="Tummy" aria-valuemin="0" aria-valuemax="100" aria-valuenow="80"><div id="hunger-fill"></div></div></div>
+          <div id="mood-word" class="pill">happy</div>
+          <div id="stars" class="pill star" title="Stars you have earned"><svg class="ic"><use href="#i-star"/></svg><b id="star-n">0</b></div>
+        </div>
       </div>
-    </header>
 
-    <div id="status" aria-label="Mochi's status">
-      <div class="stat"><span>Tummy</span><div class="meter"><div id="hunger-fill"></div></div></div>
-      <div id="mood-word" class="pill">happy</div>
-      <div id="stars" class="pill" title="Stars you have earned">&#9733; 0</div>
-      <button id="snack" type="button" class="pill action">Snack</button>
-      <button id="wardrobe-btn" type="button" class="pill action">Wardrobe</button>
-      <button id="studio-btn" type="button" class="pill action">Studio</button>
-      <button id="photo-btn" type="button" class="pill action">Photo</button>
-    </div>
+      <div id="stage">
+        <div id="sky"></div>
+        <div id="scene" aria-hidden="true"></div>
+        <div id="creature"></div>
+        <button id="trick-btn" type="button" class="trick-btn" aria-label="More things to do" aria-expanded="false" aria-controls="play-panel"><svg class="ic" aria-hidden="true"><use href="#i-sparkle"/></svg> <span>More</span></button>
+        <button id="talk-btn" type="button" class="trick-btn" hidden aria-label="Talk out loud"><svg class="ic" aria-hidden="true"><use href="#i-mic"/></svg> <span>Talk</span></button>
+        <div id="play-panel" role="group" aria-label="Play together" hidden></div>
+        <div id="thought" hidden aria-hidden="true"><span class="dots"><i></i><i></i><i></i></span><em id="thought-text"></em></div>
+        <div id="listen-badge" hidden aria-hidden="true"><span class="pulse"></span>Listening</div>
+      </div>
 
-    <section id="stage" aria-label="Mochi">
-      <div id="sky"></div>
-      <div id="creature"></div>
+      <div id="dock">
+        <button id="wardrobe-btn" type="button" class="dock-btn"><svg class="ic"><use href="#i-hat"/></svg><span>Wardrobe</span></button>
+        <button id="photo-btn" type="button" class="dock-btn"><svg class="ic"><use href="#i-cam"/></svg><span>Photo</span></button>
+      </div>
     </section>
 
-    <section id="log" aria-live="polite"></section>
+    <section id="chat-card" aria-label="Chat with Mochi">
+      <header class="chat-head">
+        <span class="avatar" aria-hidden="true"></span>
+        <div class="who"><b id="who-name">Mochi</b><small id="who-line">right here with you</small></div>
+        <div class="head-btns">
+          <button id="install" type="button" class="soft" hidden>Install</button>
+          <button id="settings-btn" type="button" class="icon-btn" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg class="ic"><use href="#i-gear"/></svg></button>
+        </div>
+      </header>
 
-    <div id="chips"></div>
+      <div id="settings" hidden role="group" aria-label="Settings">
+        <label class="switch"><input type="checkbox" id="opt-babble" checked><span class="track"></span><span class="txt">Mochi's little voice<small>Cute sounds while Mochi talks</small></span></label>
+        <label class="switch"><input type="checkbox" id="opt-read"><span class="track"></span><span class="txt">Read replies out loud<small>Uses your computer's voice</small></span></label>
+        <div id="voice-row" class="voice-set">
+          <label class="vol"><span>Voice</span><select id="opt-voice" aria-label="Voice"><option value="">Automatic</option></select></label>
+          <label class="vol"><span>Cuteness</span><input type="range" id="opt-pitch" min="100" max="185" value="135" aria-label="How high and cute the voice is"></label>
+        </div>
+        <div id="natural-row" class="pack" hidden>
+          <div class="pack-head"><b>Voice pack</b><span id="pack-state" class="pill">Not installed</span></div>
+          <p id="pack-note" class="pack-note">A nicer, softer voice that runs on your graphics chip and works offline after one download.</p>
+          <div id="pack-variants" class="pack-variants" role="radiogroup" aria-label="Voice pack size">
+            <label><input type="radio" name="pack-variant" value="small"><span>Small<small>about 27 MB</small></span></label>
+            <label><input type="radio" name="pack-variant" value="better" checked><span>Better<small>about 45 MB</small></span></label>
+          </div>
+          <progress id="pack-progress" max="100" value="0" hidden aria-label="Download progress"></progress>
+          <p id="pack-live" class="pack-note" role="status" aria-live="polite"></p>
+          <div class="pack-actions">
+            <button id="pack-dl" type="button" class="chip">Download</button>
+            <button id="pack-cancel" type="button" class="chip" hidden>Cancel</button>
+            <button id="pack-sample" type="button" class="chip" hidden>Play sample</button>
+            <button id="pack-del" type="button" class="chip" hidden>Delete</button>
+          </div>
+          <label class="switch" id="pack-use" hidden><input type="checkbox" id="opt-natural"><span class="track"></span><span class="txt">Use this voice<small id="natural-note">Turn on "Read replies out loud" to hear it</small></span></label>
+        </div>
+        <label class="switch"><input type="checkbox" id="opt-sound" checked><span class="track"></span><span class="txt">Sound effects</span></label>
+        <label class="vol"><span>Volume</span><input type="range" id="opt-volume" min="0" max="100" value="80" aria-label="Volume"></label>
+        <label class="switch"><input type="checkbox" id="opt-calm"><span class="track"></span><span class="txt">Calmer animations<small>Less bouncing and wobbling</small></span></label>
+        <label class="switch"><input type="checkbox" id="opt-pixel"><span class="track"></span><span class="txt">Pixel style<small>A chunky retro look that runs extra light</small></span></label>
+        <label class="switch"><input type="checkbox" id="opt-large"><span class="track"></span><span class="txt">Larger text<small>Easier to read</small></span></label>
+        <div class="set-actions"><button type="button" id="about-btn" class="soft">About Nibble</button><button type="button" id="forget-btn" class="soft danger">Forget everything</button></div>
+      </div>
 
-    <div id="feed-row">
-      <button id="feed-btn" type="button">Feed Mochi a PDF</button>
-      <span id="feed-name"></span>
-      <button id="read-btn" type="button" class="pill action" hidden>Read it to me</button>
-      <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-    </div>
+      <section id="log" role="log" aria-live="polite" aria-relevant="additions" tabindex="0" aria-label="Conversation"></section>
+      <div id="sr-status" class="sr-only" role="status" aria-atomic="true"></div>
 
-    <form id="form" autocomplete="off">
-      <input id="input" type="text" placeholder="Say something to Mochi..." maxlength="500" disabled>
-      <button id="mic-btn" type="button" hidden aria-label="Talk to Mochi" title="Talk (Chrome sends audio to a cloud service while listening)">Talk</button>
-      <button id="send" type="submit" disabled>Send</button>
-    </form>
+      <div id="chips"></div>
+
+      <div id="feed-row" hidden>
+        <svg class="ic"><use href="#i-doc"/></svg>
+        <span id="feed-name"></span>
+        <button id="read-btn" type="button" class="soft">Read it to me</button>
+      </div>
+
+      <form id="form" autocomplete="off">
+        <input id="input" type="text" placeholder="Say something to Mochi..." maxlength="500" disabled aria-label="Message">
+        <button id="mic-btn" type="button" class="icon-btn" hidden aria-label="Talk to Mochi" title="Talk to Mochi (Chrome sends audio to a cloud service while you talk)"><svg class="ic"><use href="#i-mic"/></svg></button>
+        <button id="send" type="submit" class="send-btn" disabled aria-label="Send"><svg class="ic"><use href="#i-send"/></svg></button>
+      </form>
+    </section>
+    <input id="file" type="file" accept="application/pdf,.pdf" hidden>
   </main>
 
-  <div id="wardrobe" class="hidden" role="dialog" aria-label="Wardrobe">
-    <div class="card">
+  <div id="wardrobe" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Wardrobe">
+    <div class="sheet">
       <h2>Wardrobe</h2>
       <p id="wardrobe-stars"></p>
       <div id="items"></div>
@@ -65,33 +140,138 @@
     </div>
   </div>
 
-  <div id="studio" class="hidden" role="dialog" aria-label="Studio">
-    <div class="sheet">
-      <div class="sheet-head"><h2>Studio</h2><button id="studio-close" type="button" class="chip">Close</button></div>
-      <p class="hint">Ask the AI to design a new friend or a new treat. Try: "a smiley horse with a big mane", then "make it purple with a bow tie".</p>
-      <textarea id="studio-input" rows="2" maxlength="300" placeholder="Describe what you want..."></textarea>
-      <div class="row">
-        <button id="studio-new" type="button" class="chip strong">Design a friend</button>
-        <button id="studio-change" type="button" class="chip">Change this one</button>
-        <button id="studio-food" type="button" class="chip">Design a treat</button>
-      </div>
-      <p id="studio-status" aria-live="polite"></p>
-      <div class="lib"><span>Friends</span><div id="studio-chars"></div></div>
-      <div class="lib"><span>Treats</span><div id="studio-foods"></div></div>
+  <div id="friends" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="friends-title">
+    <div class="sheet wide">
+      <h2 id="friends-title" tabindex="-1">Who do you want to be friends with?</h2>
+      <p id="friends-sub">You can change your mind any time. Your name, stars and chats stay with you.</p>
+      <div class="sheet-body" id="friend-list"></div>
+      <button id="friends-close" type="button" class="chip">Close</button>
     </div>
   </div>
 
+  <section id="vchat" hidden role="dialog" aria-modal="true" aria-labelledby="vc-title" data-state="closed">
+    <div class="vc-deco" aria-hidden="true"><i class="vc-blob a"></i><i class="vc-blob b"></i><i class="vc-blob c"></i></div>
+    <header class="vc-top">
+      <button id="vc-back" type="button" class="vc-chip" aria-label="Back to chat">‹ Chat</button>
+      <div class="vc-title"><h2 id="vc-title">Talking with <span id="vc-name">Mochi</span></h2><p>Your voice goes to your browser's speech service</p></div>
+      <button id="vc-cc" type="button" class="vc-chip" aria-pressed="true" aria-label="Captions">CC</button>
+    </header>
+    <div id="vc-stage" class="vc-stage"><div class="vc-halo" aria-hidden="true"><i></i><i></i><i></i><b class="vc-orbit"><u></u><u></u><u></u></b></div></div>
+    <div class="vc-mid">
+      <div id="vc-pill" class="vc-pill" role="status" aria-live="polite"><span class="vc-dot" aria-hidden="true"></span><span id="vc-pill-text">I'm listening</span></div>
+      <p id="vc-user" class="vc-user" aria-live="off"></p>
+      <p id="vc-mochi" class="vc-mochi" aria-live="off"></p>
+      <div id="vc-think" class="vc-think" aria-hidden="true"><i></i><i></i><i></i></div>
+    </div>
+    <div id="vc-controls" class="vc-controls">
+      <button id="vc-mute" type="button" class="vc-round" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24"><use href="#i-mic"/></svg><span class="lbl">Mute</span></button>
+      <button id="vc-big" type="button" class="vc-big"><svg id="vc-big-icon" class="ic" viewBox="0 0 24 24" aria-hidden="true"></svg><span id="vc-big-label">Just talk</span></button>
+      <button id="vc-end" type="button" class="vc-round end"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="M6 6l12 12M18 6 6 18"/></svg><span class="lbl">End</span></button>
+    </div>
+    <p id="vc-hint" class="vc-hint" aria-live="polite"></p>
+    <div id="vc-summary" class="vc-summary" hidden>
+      <h3>That was fun!</h3>
+      <p id="vc-sum-stats"></p>
+      <button id="vc-keep" type="button" class="vc-primary">Keep in our chat</button>
+      <button id="vc-save" type="button" class="vc-chip wide">Save as text</button>
+      <button id="vc-drop" type="button" class="vc-chip wide">Don't keep</button>
+    </div>
+  </section>
+
+  <div id="about" class="overlay hidden" role="dialog" aria-modal="true" aria-label="About Nibble">
+    <div class="sheet">
+      <h2>About Nibble <img class="nib-inline" src="icons/logo-mark.svg" alt="" width="28" height="28"></h2>
+      <ul class="about-list">
+        <li><b>🔒 Private.</b> I run on this device. Our chats stay in this browser, and nothing is sent to a server.</li>
+        <li><b>✅ I can</b> chat, help with homework step by step, play games, read PDFs you feed me and keep you company.</li>
+        <li><b>🤔 I can't</b> look things up online, and I can be wrong. Please double-check anything important.</li>
+        <li><b>🎤 The mic:</b> in Chrome, talking sends your voice to Google's speech service while the mic is on. Typing never does.</li>
+        <li><b>🔊 Voice pack:</b> optional. It downloads once from Hugging Face and jsDelivr (Kitten TTS models, Apache-2.0; engine MIT; its pronunciation data is eSpeak NG, GPL-3.0), then runs on your device. You can delete it any time in Settings.</li>
+        <li><b>🔤 Fonts:</b> Fredoka and Nunito, both under the SIL Open Font License, stored in the app so they work offline.</li>
+        <li><b>💛 Not a doctor or counselor.</b> If you're struggling, a real person can help far better than I can.</li>
+      </ul>
+      <button id="about-close" type="button" class="chip strong">Got it</button>
+    </div>
+  </div>
+
+  <!-- the wake-up screen -->
   <div id="loader">
-    <div class="card">
-      <h2 id="loader-title">Wake Mochi up</h2>
-      <p id="loader-text">Mochi runs fully on your device. The first wake-up downloads its brain once (about 2 GB) and then it works offline.</p>
-      <label class="pick">
-        <span>Brain size</span>
-        <select id="model-select"></select>
-      </label>
-      <button id="wake" type="button">Wake up</button>
-      <div id="bar" hidden><div id="bar-fill"></div></div>
-      <p id="loader-note"></p>
+    <div class="deco" aria-hidden="true">
+      <svg class="cloud c1" viewBox="0 0 160 70"><path fill="currentColor" d="M36 62c-17 0-30-9-30-22s11-22 26-22c4-12 17-18 30-18 17 0 30 9 34 22 3-1 6-1 8-1 17 0 28 10 28 22s-11 19-28 19H36Z"/></svg>
+      <svg class="cloud c2" viewBox="0 0 160 70"><path fill="currentColor" d="M36 62c-17 0-30-9-30-22s11-22 26-22c4-12 17-18 30-18 17 0 30 9 34 22 3-1 6-1 8-1 17 0 28 10 28 22s-11 19-28 19H36Z"/></svg>
+      <svg class="cloud c3" viewBox="0 0 160 70"><path fill="currentColor" d="M36 62c-17 0-30-9-30-22s11-22 26-22c4-12 17-18 30-18 17 0 30 9 34 22 3-1 6-1 8-1 17 0 28 10 28 22s-11 19-28 19H36Z"/></svg>
+      <svg class="spark s1" viewBox="0 0 24 24"><use href="#i-star"/></svg>
+      <svg class="spark s2" viewBox="0 0 24 24"><use href="#i-star"/></svg>
+      <svg class="spark s3" viewBox="0 0 24 24"><use href="#i-star"/></svg>
+      <svg class="spark s4" viewBox="0 0 24 24"><use href="#i-heart"/></svg>
+      <svg class="spark s5" viewBox="0 0 24 24"><use href="#i-star"/></svg>
+      <svg class="hills" viewBox="0 0 1200 260" preserveAspectRatio="none">
+        <path class="h1" d="M0 130C160 60 320 70 480 120s320 80 480 20 190-40 240-20v150H0Z"/>
+        <path class="h2" d="M0 190c140-40 280-50 440-20s300 50 460 10 220-30 300-8v88H0Z"/>
+      </svg>
+    </div>
+
+    <div class="card" id="wake-card">
+      <div class="peek"><img class="nib-mark" src="icons/logo-mark.svg" alt="" width="112" height="112"></div>
+      <img class="nib-word" src="icons/logo-wordmark.svg" alt="Nibble" width="150" height="46">
+
+      <div id="step-hello">
+        <h2 id="loader-title">Hi, I'm Mochi!</h2>
+        <p id="loader-text">I'm a tiny friend who lives right here on your computer. Our chats stay private, and I can even play when you're offline. The first time, I need a little while to wake up properly.</p>
+
+        <fieldset class="tiles" aria-label="How should Mochi wake up?">
+          <legend>Pick my mood for today</legend>
+          <label class="tile"><input type="radio" name="brain" value="cozy" checked>
+            <span class="tile-in"><svg class="ic" viewBox="0 0 24 24"><use href="#i-heart"/></svg><b>Cozy</b><small id="blurb-cozy">Light and quick. Great for most computers and phones.</small><em class="badge" hidden>Picked for you</em></span>
+          </label>
+          <label class="tile"><input type="radio" name="brain" value="clever">
+            <span class="tile-in"><svg class="ic" viewBox="0 0 24 24"><use href="#i-star"/></svg><b>Clever</b><small id="blurb-clever">Smarter answers. Wakes up a bit slower.</small><em class="badge" hidden>Picked for you</em></span>
+          </label>
+        </fieldset>
+
+        <button id="wake" type="button">Wake Mochi up</button>
+        <p id="loader-note" aria-live="polite"></p>
+      </div>
+
+      <div id="step-load" hidden>
+        <h2>Mochi is waking up</h2>
+        <div class="tv" aria-hidden="true">
+          <div class="antenna"><i></i><i></i></div>
+          <div class="tv-body">
+            <div class="tv-screen">
+              <div class="sun"></div>
+              <div class="screen-cloud"></div>
+              <div class="ground"></div>
+              <div class="bunny-wrap">
+                <svg class="bunny" viewBox="0 0 120 90">
+                  <ellipse class="bshadow" cx="62" cy="84" rx="26" ry="4" fill="#000" opacity=".12"/>
+                  <g class="bhop">
+                    <g class="ear back"><rect x="86" y="2" width="9" height="30" rx="4.5" fill="#f4e7ee" transform="rotate(14 90 30)"/></g>
+                    <g class="ear front"><rect x="76" y="0" width="10" height="32" rx="5" fill="#fff" transform="rotate(4 81 30)"/><rect x="79" y="6" width="4" height="20" rx="2" fill="#ffc6d6" transform="rotate(4 81 30)"/></g>
+                    <circle cx="36" cy="58" r="8" fill="#fff"/>
+                    <ellipse cx="58" cy="58" rx="28" ry="17" fill="#fff"/>
+                    <circle cx="82" cy="44" r="14" fill="#fff"/>
+                    <circle cx="87" cy="42" r="2.4" fill="#4a3b47"/>
+                    <circle cx="92" cy="49" r="2.2" fill="#ff8fae"/>
+                    <ellipse cx="80" cy="50" rx="4" ry="2.6" fill="#ffc6d6" opacity=".8"/>
+                    <g class="leg lb"><ellipse cx="44" cy="74" rx="11" ry="5.5" fill="#f4e7ee"/></g>
+                    <g class="leg lf"><ellipse cx="72" cy="74" rx="9" ry="5" fill="#fff"/></g>
+                  </g>
+                </svg>
+              </div>
+              <div class="scan"></div>
+            </div>
+            <div class="tv-side"><b></b><b></b><span class="speaker"><i></i><i></i><i></i></span></div>
+          </div>
+          <div class="tv-feet"></div>
+        </div>
+        <div class="pct-row">
+          <div class="pct"><span id="pct">0</span><small>%</small></div>
+          <div id="bar"><div id="bar-fill"></div></div>
+        </div>
+        <p id="phrase" aria-live="polite">Opening one sleepy eye...</p>
+        <details class="more"><summary>Show details</summary><code id="detail"></code></details>
+      </div>
     </div>
   </div>
 

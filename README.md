@@ -1,96 +1,108 @@
-# Mochi
+<p align="center">
+  <img src="icons/logo-mark.svg" width="120" alt="Nibble">
+</p>
 
-A tiny, friendly AI companion that lives entirely in your browser.
+<h1 align="center">Nibble</h1>
+<p align="center"><b>A tiny AI friend that lives in your browser.</b><br>
+Four 3D companions, a language model that runs on your own device, and a tummy that loves PDFs.</p>
 
-No account, no API key, no server. The language model runs on your own device using
-[WebLLM](https://github.com/mlc-ai/web-llm) and WebGPU, so your chats never leave your computer.
+<p align="center"><img src="docs/screenshots/wake.png" width="720" alt="Nibble wake screen"></p>
 
-Mochi is built for people who feel unsure about AI. Instead of a blank text box there is a soft
-creature with big eyes, gentle sounds, and a few buttons to start with.
+---
 
-## What Mochi can do
+## What it is
 
-- **Looks:** a squishy 3D toy with a soft toon shading, rose outline, big anime eyes that follow your cursor, little arms and feet, and a cat-mouth face. It jiggles when poked, blinks, hops, and falls asleep. Without WebGL it falls back to a flat 2D version.
-- **Studio (AI designer):** ask the AI to design a new friend ("a smiley horse with a big mane"), then change it ("make it purple with a bow") or design a new treat ("a rice ball"). The model writes a small JSON description that is forced to match a schema (WebLLM structured output), and the app builds it from simple 3D shapes. Friends and treats are saved in your browser.
-- **Pet side:** a tummy meter that slowly drains (never worse than a sad, hungry face), a Snack button (food flies into its mouth), stars, and a wardrobe of accessories.
-- **Helper side:** gentle chat, homework help in numbered step cards, and PDF feeding with an optional read-aloud.
-- **Voice:** Mochi can speak with the browser's built-in voice, and you can talk to it with the Talk button (in Chrome, listening sends audio to a cloud speech service, only while you hold a recording open).
-- **Teach Mochi:** you explain something and Mochi asks curious questions back.
-- **Daily wonder, riddles, rock paper scissors, guess-the-word:** small games that earn stars.
-- **Mood check-in:** a private diary stored only on your device, with a gentle nudge to talk to someone you trust after a few low days.
-- **Time-of-day room:** the sky behind Mochi changes from morning to night, and Mochi gets sleepy late at night.
-- **Photo mode:** a sticker picture of your character to save.
-- **Installable and offline:** after the first visit it can be installed as an app and works without internet.
+Nibble is a private AI companion. You pick a friend, chat, play, feed it snacks and documents, and talk out loud. The language model runs locally on your device, so conversations never go to a server.
 
-## Try it
+It is a single static web app: vanilla JavaScript, no build step, installable as an offline-capable PWA.
 
-1. Open the page in a recent **Chrome or Edge** on a computer (WebGPU is required).
-2. Press **Wake up**. The first time, Mochi downloads its brain once (about 2 GB, or about 1 GB for
-   Mochi Lite). After that it loads from your browser's cache.
-3. Mochi asks three quick questions to get to know you, then you can chat.
+## The friends
 
-### Install it as an app (works offline)
+| | |
+|---|---|
+| **Mochi**, a squishy pink blob. Round, bouncy, always happy to see you. | **Bun**, a fluffy white bunny. Soft ears, a clover meadow, loves carrots. |
+| <img src="docs/screenshots/mochi-day.png" width="420"> | <img src="docs/screenshots/bun-day.png" width="420"> |
+| **Mimi**, an orange tabby with real whiskers, a swishing tail and a sunny window room. | **Boo**, a gentle little ghost with a wavy hem, a candle-lit attic and a Peek-a-Boo trick. |
+| <img src="docs/screenshots/mimi-day.png" width="420"> | <img src="docs/screenshots/boo-day.png" width="420"> |
 
-Open the page in Chrome or Edge and use the **Install app** button (or the install icon in the address bar).
-After the first wake-up has downloaded the brain, Mochi opens with no internet.
-The service worker caches the app files, and the AI library and PDF reader as they are first used.
+Each friend has its own personality and speaking style, its own tune for its voice, and its own world.
 
-### Run it locally
+## Worlds that follow the day
 
-It is plain HTML, CSS and JavaScript with no build step.
+Every friend lives in a hand-built 3D world with its own day and night. The world shifts with the time of day, reacts when you play, and has a quieter open-space mode if you prefer less in the background.
 
-```bash
-git clone https://github.com/Abdul-Rehman127/mochi-local-ai.git
-cd mochi-local-ai
-python3 -m http.server 8000
-# open http://localhost:8000
-```
+| Mochi, evening | Mimi, night | Boo, night | Bun, night |
+|---|---|---|---|
+| <img src="docs/screenshots/mochi-night.png" width="230"> | <img src="docs/screenshots/mimi-night.png" width="230"> | <img src="docs/screenshots/boo-night.png" width="230"> | <img src="docs/screenshots/bun-night.png" width="230"> |
 
-Add `?demo` to the address to try the interface with a tiny scripted stand-in instead of a model
-(handy for testing without a GPU). Add `&reset` to clear what Mochi remembers.
+## The AI inside
 
-### Host your own copy
+| | |
+|---|---|
+| **Language model** | Meta **Llama 3.2** (instruction tuned, 4-bit quantised) running fully on-device through **WebLLM** on WebGPU |
+| **Two sizes** | **Cozy**: Llama 3.2 **1B**, about 1 GB, quick and light. **Clever**: Llama 3.2 **3B**, about 2 GB, smarter answers |
+| **Automatic pick** | Looks at the graphics chip and chooses the model most likely to run well on that device |
+| **Persona engine** | A short, positive system prompt per friend, few-shot example chats, per-mode sampling (chat, story, homework, summary) and a reply filter that keeps small models in character, out of loops and out of "as an AI" talk |
+| **Memory** | Remembers your name, what you like and how you like things explained. Stored only in your browser |
+| **Care mode** | Notices when you sound sad and answers more gently |
+| **Recovery** | If a reply fails, stalls or comes back empty, the friend says so calmly and offers Try again |
 
-Enable **GitHub Pages** for this repository (Settings, Pages, deploy from the `main` branch root).
+### Reading PDFs
+Feed a PDF and the friend reads it page by page ("chewing page 3 of 12"), builds notes, and gives a short summary. You can then ask questions about it, get a quiz, or have it read aloud. Reading happens on the device.
 
-## How it works
+### Voice
+- **Talk mode**: a full-screen, hands-free voice conversation with listening, hearing, thinking (dots, orbiting sparkles and changing lines while a slow answer cooks), speaking and interrupted states, mute, captions, and a summary you can keep, save as text or throw away.
+- **Spoken replies**: the browser's voices, plus an on-device **neural voice pack** (Kitten TTS, about 45 MB) that is fetched automatically during setup, with a different voice for each friend.
+- **Cute babble**: each friend has its own little sound voice while it talks.
 
-- `js/creature.js` draws the blob as SVG: eyes follow your pointer, it blinks, bounces, and falls asleep.
-- `js/brain.js` loads a small model through WebLLM in a background worker and builds Mochi's personality prompt.
-- `js/memory.js` stores your name and preferences in `localStorage` and feeds them back into each chat.
-- `js/pdf.js` reads PDFs with pdf.js and cuts them into small pieces. Mochi takes notes on each piece, then answers questions from those notes.
-- `js/creature3d.js` is the 3D stage (three.js, vendored in `vendor/`), `js/look.js` the toon and outline look, `js/face.js` the face, `js/creature.js` the 2D fallback.
-- `js/spec.js` validates and builds AI-designed characters and foods, `js/presets.js` has hand-made ones, `js/studio.js` prompts the model.
-- `js/games.js` has riddles, games, wonders and the diary, `js/voice.js` speech, `js/room.js` the day/night room.
-- `js/pet.js` holds hunger, stars and the wardrobe. `sw.js` and `manifest.webmanifest` make it installable.
-- `js/sound.js` makes soft sounds with the Web Audio API, no audio files.
+## Playing with them
 
-## Honest limits
+<p align="center"><img src="docs/screenshots/more-menu.png" width="760" alt="Play menu"></p>
 
-- **The AI designer is a toy maker.** A small 3B model assembling shapes makes cute but simple creatures, and sometimes odd ones. If its answer is unusable, Mochi says so and offers the closest hand-made one. Bigger models draw better.
-- **Small-model facts:** Mochi can be wrong, especially about facts. Treat it as a friendly helper, not an authority.
-- **Mood diary:** Mochi is not a therapist. It is a small AI and says so.
-- PDFs: only text is read (scans and pictures are not), up to 40 pages, and only the first few thousand words get noted, so very long files are partly covered.
-- It is a small model. It can be wrong or ramble, and Mochi says so when unsure. Do not rely on it for serious decisions.
-- It needs a WebGPU-capable browser. Safari and Firefox support is limited.
-- The model files are downloaded from Hugging Face by WebLLM, and the script from a CDN, so the first wake-up needs internet.
+- **Touch them directly.** Boop an eye or the nose, squish a cheek, flick an ear, wag the tail, wiggle a foot, wave at a hand, pet the head, tickle the tummy, pull and let go for a bounce. Each friend reacts differently.
+- **Feed them by hand.** Snacks sit on a tray (and turn into pixel snacks in pixel mode). Pick one up and carry it to the mouth: the friend watches it, opens up as it gets close, and chews it bite by bite. If it is full, it politely turns away.
+- **PDFs go in the box.** Choose a file and a PDF card appears in a little box. Carry it to the mouth and the friend eats it while it reads.
+- **More to do.** Tricks, hugs, dancing, Peek-a-Boo, riddles, rock paper scissors, a word game and a daily "wonder".
+- **Stars and wardrobe.** Earn stars by chatting and playing, then dress your friend up.
+- **Photo stickers** of your friend, anytime.
 
-## Roadmap
+<p align="center"><img src="docs/screenshots/feeding.png" width="760" alt="Carrying a snack to the mouth"></p>
 
-- [x] Feed Mochi a PDF and get a gentle explanation (read in your browser with pdf.js)
-- [x] Homework mode with numbered step cards
-- [x] Pet care: hunger, moods, stars and unlockable accessories
-- [x] 3D squishy creature
-- [x] Installable as an app (PWA) and offline caching
-- [x] Voice, Teach Mochi, daily wonder, mini-games, mood diary, read-aloud, day/night room, photo mode
-- [x] AI character and treat designer (Studio)
-- [ ] Share a designed character as a link or file
-- [ ] Better horse: more animals and a part library for the designer
+## Talk mode
 
-## License
+<p align="center"><img src="docs/screenshots/talk-mode.png" width="760" alt="Talk mode"></p>
 
-MIT
+## Made for every screen
+
+Phones, tablets, laptops and big monitors. Layouts adapt to portrait, landscape and tiny screens, controls keep comfortable touch sizes, and the 3D scene scales its quality to the device.
+
+<p align="center">
+  <img src="docs/screenshots/phone-boo.png" width="260" alt="Phone, day">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/phone-boo-night.png" width="260" alt="Phone, night">
+</p>
+
+## Under the hood
+
+| | |
+|---|---|
+| **3D** | three.js r170 with a custom toon shading and outline pipeline, hand-built rigs for each friend (face, whiskers, tail, ears, hands, feet), soft particles and scene worlds with day and night |
+| **Pixel mode** | An optional pixel-art look that scales to the pet's size |
+| **Language** | WebLLM + Llama 3.2 on WebGPU, structured output for the character designer |
+| **Speech** | Web Speech API for listening and speaking, Kitten TTS neural voices (fetched during setup) |
+| **Documents** | pdf.js |
+| **App shell** | Vanilla JavaScript modules, a service worker for offline use, installable PWA |
+| **Type** | Fredoka and Nunito, self-hosted |
+| **Accessibility** | Keyboard play, screen-reader announcements, reduced-motion and calm modes, large touch targets |
+
+## Privacy
+
+The model, the memory and the chats all stay on the device. Nothing is uploaded. The only network calls are one-time downloads of the model and optional voice pack, and the microphone follows the browser's own speech service when you use voice input.
 
 ## Credits
 
-[three.js](https://threejs.org) (MIT, in `vendor/`), [WebLLM](https://github.com/mlc-ai/web-llm) and [pdf.js](https://github.com/mozilla/pdf.js) (Apache-2.0, loaded from a CDN). Model weights have their own licenses, check them before redistributing.
+Built with [WebLLM](https://github.com/mlc-ai/web-llm), [three.js](https://threejs.org), [pdf.js](https://mozilla.github.io/pdf.js/), Meta Llama 3.2, Kitten TTS, and the Fredoka and Nunito typefaces. Characters, worlds and the Nibble mark are original.
+
+## License
+
+MIT for the app code. The language model and voice models keep their own licences.

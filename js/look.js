@@ -12,18 +12,21 @@ ramp.needsUpdate = true;
 
 const cache = new Map();
 
-export function toonMat(color = "#ffb3c7") {
-  if (cache.has(color)) return cache.get(color);
+export function toonMat(color = "#ffb3c7", { rim = "#ffb8d1", opacity = 1 } = {}) {
+  const key = color + rim + opacity;
+  if (cache.has(key)) return cache.get(key);
   const m = new THREE.MeshToonMaterial({ color: new THREE.Color(color), gradientMap: ramp });
+  const rc = new THREE.Color(rim);
+  if (opacity < 1) { m.transparent = true; m.opacity = opacity; }
   m.onBeforeCompile = (shader) => {
     shader.fragmentShader = shader.fragmentShader.replace(
       "#include <opaque_fragment>",
       `float rim = pow(1.0 - clamp(dot(normalize(vNormal), normalize(vViewPosition)), 0.0, 1.0), 2.6);
-       outgoingLight += vec3(1.0, 0.72, 0.82) * rim * 0.32;
+       outgoingLight += vec3(${rc.r.toFixed(3)}, ${rc.g.toFixed(3)}, ${rc.b.toFixed(3)}) * rim * 0.32;
        #include <opaque_fragment>`,
     );
   };
-  cache.set(color, m);
+  cache.set(key, m);
   return m;
 }
 

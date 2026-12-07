@@ -27,6 +27,13 @@ const SVG = `
   </g>
 </svg>`;
 
+const TALK = {
+  ah: "M100 128 Q110 146 120 128 Q110 132 100 128 Z",
+  ee: "M96 129 Q110 138 124 129 Q110 133 96 129 Z",
+  oh: "M104 128 Q110 142 116 128 Q110 124 104 128 Z",
+  mm: "M100 131 Q110 133 120 131",
+  fv: "M100 131 Q110 133 120 131",
+};
 const MOUTHS = {
   idle: "M98 130 Q110 138 122 130",
   happy: "M92 126 Q110 150 128 126",
@@ -42,6 +49,7 @@ export function createCreature(root, { onPoke } = {}) {
   const svg = root.querySelector("svg");
   const pupils = [...root.querySelectorAll(".pupil-group")];
   const mouth = root.querySelector(".mouth");
+  let talking = false;
   let mood = "idle";
   let sleepTimer = null;
 
@@ -104,5 +112,5 @@ export function createCreature(root, { onPoke } = {}) {
   })();
 
   wake();
-  return { kind: "2d", setMood, bounce, wake, setAccessory() {}, setCharacter() {}, setTalking() {}, setCalm() {}, snapshot() { return null; }, feedFood() { return new Promise((r) => setTimeout(r, 1500)); }, get mood() { return mood; } };
+  return { kind: "2d", setMood, bounce, wake, setAccessory() {}, setPet() {}, trick() {}, play() {}, setCharacter() {}, setTalking(v) { talking = !!v; if (!talking) { mouth.setAttribute("d", MOUTHS[mood] || MOUTHS.idle); mouth.style.fill = ""; } }, setCalm() {}, setListening() {}, setViseme(v) { if (!talking) return; const d = TALK[v]; mouth.setAttribute("d", d || MOUTHS[mood] || MOUTHS.idle); mouth.style.fill = d && d.endsWith("Z") ? "#3a2236" : ""; }, setPixel() {}, mouthScreen() { return { x: 0.5, y: 0.6 }; }, feedSnack() { return new Promise((r) => setTimeout(r, 2400)); }, setPaused() {}, setBusy() {}, headScreen() { return { x: 0.5, y: 0.1 }; }, snapshot() { return null; }, feedFood() { return new Promise((r) => setTimeout(r, 1500)); }, get mood() { return mood; } };
 }

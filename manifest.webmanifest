@@ -1,12 +1,12 @@
 {
-  "name": "Mochi",
-  "short_name": "Mochi",
-  "description": "A tiny, friendly AI companion that runs entirely on your device.",
+  "name": "Nibble",
+  "short_name": "Nibble",
+  "description": "Nibble: a tiny, friendly AI friend that runs entirely on your device.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#fff6f3",
-  "theme_color": "#ff9fb8",
+  "background_color": "#fffdf9",
+  "theme_color": "#b5521a",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },

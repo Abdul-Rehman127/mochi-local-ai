@@ -75,20 +75,29 @@ const eyeHappy = () =>
     }),
   );
 
-const cheekTex = () =>
-  cached("cheek", () =>
+const cheekTex = (rgb = "255,110,150") =>
+  cached("cheek" + rgb, () =>
     canvasTex(128, (g, s) => {
       const grad = g.createRadialGradient(s / 2, s / 2, 2, s / 2, s / 2, s / 2);
-      grad.addColorStop(0, "rgba(255,110,150,0.8)");
-      grad.addColorStop(0.6, "rgba(255,110,150,0.35)");
-      grad.addColorStop(1, "rgba(255,110,150,0)");
+      grad.addColorStop(0, `rgba(${rgb},0.8)`);
+      grad.addColorStop(0.6, `rgba(${rgb},0.35)`);
+      grad.addColorStop(1, `rgba(${rgb},0)`);
       g.fillStyle = grad;
       g.fillRect(0, 0, s, s);
     }),
   );
 
+const VISEMES = {
+  ah: { kind: "open", w: 1.7, h: 1.7 },
+  ee: { kind: "open", w: 2.2, h: 0.6 },
+  oh: { kind: "round", s: 2.0 },
+  mm: { kind: "flat" },
+  fv: { kind: "flat" },
+  closed: { kind: "smile" },
+};
+
 export class Face {
-  constructor({ center = [0, 0, 0], radii = [1, 1, 1], eyeColor = "#9a63d6", blush = true, mouth = "cat", eyeScale = 1 } = {}) {
+  constructor({ center = [0, 0, 0], radii = [1, 1, 1], eyeColor = "#9a63d6", blush = true, mouth = "cat", eyeScale = 1, eyeX = 0.43, eyeY = 0.04, mouthY = -0.3, blushRGB = "255,110,150", noMouth = false } = {}) {
     this.group = new THREE.Group();
     this.eyes = [];
     const [cx, cy, cz] = center;
@@ -97,10 +106,15 @@ export class Face {
     this.u = u;
     this.mood = "idle";
     this.talkPhase = 0;
+    this.vis = null; this.visT = 0; this.mw = 1; this.mh = 0.3;
     this.blink = 0;
     this.nextBlink = 1.5;
+    this.pop = 0; this.irisS = 1; this.calm = false; this.dbl = false;
     this.lx = 0;
     this.ly = 0;
+    this.sqt = [0, 0]; this.crossT = 0;
+    this.hold = 0; // 0..1: eyes held shut (a slow cat blink)
+    this.noMouth = noMouth; // a pet with a beak draws its own mouth
 
     // point on the head surface at local (x, y) offsets, plus an outward normal
     const surf = (x, y, lift = 0.03) => {
@@ -121,7 +135,7 @@ export class Face {
 
     for (const side of [-1, 1]) {
       const eye = new THREE.Group();
-      place(eye, side * rx * 0.43 * (eyeScale > 1 ? 1.05 : 1), ry * 0.04, 0.035);
+      place(eye, side * rx * eyeX * (eyeScale > 1 ? 1.05 : 1), ry * eyeY, 0.035);
       const ew = u * 0.34 * eyeScale;
       const eh = u * 0.42 * eyeScale;
       const base = plane(eyeBase(), ew, eh);
@@ -136,7 +150,7 @@ export class Face {
       this.eyes.push({ eye, base, iris, shine, happy });
 
       if (blush) {
-        const cheek = plane(cheekTex(), u * 0.36, u * 0.24);
+        const cheek = plane(cheekTex(blushRGB), u * 0.36, u * 0.24);
         place(cheek, side * rx * 0.72, -ry * 0.2, 0.03);
         cheek.renderOrder = 0;
         this.group.add(cheek);
@@ -156,7 +170,7 @@ export class Face {
       }
       return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, u * 0.016, 6), mat);
     };
-    const my = -ry * 0.3;
+    const my = ry * mouthY;
     const w = u * 0.11;
     this.mouths = {
       cat: new THREE.Group(),
@@ -189,19 +203,41 @@ export class Face {
     this.setMood("idle");
   }
 
+  flash() { this.pop = 1; }
+  squint(i, dur = 0.9) { this.sqt[i] = dur; this.pop = 1; }
+  squintBoth(dur) { this.sqt[0] = this.sqt[1] = dur; }
+  cross(dur = 0.9) { this.crossT = dur; }
+
+  // 0..1 how far the mouth is open right now (a beak or tongue can follow it)
+  mouthOpen(t, talking) {
+    if (talking && this.vis && t - this.visT < 0.35) {
+      const v = VISEMES[this.vis] || VISEMES.closed;
+      return v.kind === "open" ? Math.min(1, v.h / 1.7) : v.kind === "round" ? 0.55 : 0;
+    }
+    if (talking) return Math.abs(Math.sin(t * 11)) * 0.7;
+    if (this.mood === "eating") return Math.abs(Math.sin(t * 9)) * 0.8;
+    return this.mood === "happy" ? 0.15 : 0;
+  }
+  setCalm(v) { this.calm = !!v; }
+  // 0..1: a snack is coming, so the mouth opens wider (an "ooh")
+  setOoh(v) { this.ooh = v; }
+
   setMood(m) {
     this.mood = m;
+    this.nextBlink = 0.05; this.pop = 1;
     const closed = m === "happy" || m === "eating" || m === "sleepy";
     for (const e of this.eyes) {
       e.base.visible = e.iris.visible = e.shine.visible = !closed;
       e.happy.visible = closed;
       e.happy.scale.y = m === "sleepy" ? -0.7 : 1;
     }
-    this.refreshMouth();
+    this.refreshMouth(!!this._talking);
+    this._talking = undefined; // force update() to re-apply the real talking state next frame
   }
 
   refreshMouth(talking = false) {
     const m = this.mood;
+    this.o.scale.setScalar(1);
     const wide = talking || m === "happy" || m === "eating";
     this.open.visible = wide;
     this.o.visible = !wide && (m === "thinking" || m === "curious");
@@ -224,15 +260,63 @@ export class Face {
       e.shine.position.x = this.lx * u * 0.012;
       e.shine.position.y = this.ly * u * 0.015;
     }
+    if (this.crossT > 0) { this.crossT -= dt; const c = Math.min(1, this.crossT * 4); this.eyes.forEach((e, i) => { const sd = i ? 1 : -1; e.iris.position.x -= sd * u * 0.06 * c; e.shine.position.x -= sd * u * 0.02 * c; }); }
     this.nextBlink -= dt;
-    if (this.nextBlink <= 0) { this.blink = 0.13; this.nextBlink = 2 + Math.random() * 3.5; }
+    if (this.nextBlink <= 0) {
+      const sleepy = m === "sleepy";
+      this.blink = sleepy ? 0.45 : 0.13;
+      if (sleepy) this.nextBlink = 1.5 + Math.random() * 2;
+      else if (!this.dbl && Math.random() < 0.2) { this.dbl = true; this.nextBlink = 0.2; }
+      else { this.dbl = false; this.nextBlink = 2 + Math.random() * 3.5; }
+    }
     this.blink = Math.max(0, this.blink - dt);
-    const lid = this.blink > 0 ? 0.08 : 1;
-    for (const e of this.eyes) e.eye.scale.y += (lid - e.eye.scale.y) * Math.min(1, dt * 30);
+    const rest = m === "hungry" ? 0.85 : m === "thinking" ? 0.92 : 1;
+    const lid = Math.min(this.blink > 0 ? 0.08 : rest, 1 - 0.93 * this.hold);
+    this.eyes.forEach((e, i) => { let l = lid; if (this.sqt[i] > 0) { this.sqt[i] -= dt; l = 0.1; } e.eye.scale.y += (l - e.eye.scale.y) * Math.min(1, dt * 30); });
+    this.irisS += ((m === "curious" ? 1.14 : m === "thinking" ? 0.9 : 1) - this.irisS) * Math.min(1, dt * 8);
+    this.pop = Math.max(0, this.pop - dt * 4);
+    for (const e of this.eyes) { e.iris.scale.setScalar(this.irisS); e.eye.scale.x = 1 + Math.sin(this.pop * Math.PI) * 0.12 * (this.calm ? 0.3 : 1); }
 
-    if (talking !== this._talking) { this._talking = talking; this.refreshMouth(talking); }
-    if (talking) this.open.scale.set(1, 0.35 + Math.abs(Math.sin(t * 11)) * 0.9, 1);
+    this._t = t;
+    const spoken = talking && this.vis && t - this.visT < 0.35;
+    if (talking !== this._talking || spoken !== this._spoken) { this._talking = talking; this._spoken = spoken; this.refreshMouth(talking); }
+    if (spoken) {
+      // mouth shape follows the sounds
+      const v = VISEMES[this.vis] || VISEMES.closed;
+      if (v.kind === "open") {
+        this.open.visible = true; this.o.visible = false;
+        for (const g of Object.values(this.mouths)) g.visible = false;
+        this.mw += (v.w - this.mw) * Math.min(1, dt * 22);
+        this.mh += (v.h - this.mh) * Math.min(1, dt * 22);
+        this.open.scale.set(this.mw, this.mh, 1);
+      } else if (v.kind === "round") {
+        this.open.visible = false; this.o.visible = true;
+        for (const g of Object.values(this.mouths)) g.visible = false;
+        this.o.scale.setScalar(v.s);
+      } else {
+        this.open.visible = false; this.o.visible = false;
+        this.open.scale.set(1, 1, 1);
+        this.mw = 1; this.mh = 0.2;
+        const k = v.kind === "flat" ? "cat" : this.defaultMouth;
+        for (const [n, g] of Object.entries(this.mouths)) g.visible = n === k;
+      }
+    } else if (talking) {
+      if (!this.open.visible) { this.open.visible = true; this.o.visible = false; for (const g of Object.values(this.mouths)) g.visible = false; }
+      this.open.scale.set(1, 0.35 + Math.abs(Math.sin(t * 11)) * 0.9, 1);
+    }
     else if (m === "eating") this.open.scale.set(1, 0.5 + Math.abs(Math.sin(t * 9)) * 0.9, 1);
-    else this.open.scale.set(1, 1, 1);
+    else if ((this.ooh || 0) > 0.06) {
+      const k = this.ooh;
+      this.open.visible = true; this.o.visible = false;
+      for (const g of Object.values(this.mouths)) g.visible = false;
+      this.open.scale.set(0.8 + 0.7 * k, 0.3 + 1.7 * k, 1);
+      this._oohOn = true;
+    } else {
+      if (this._oohOn) { this._oohOn = false; this.refreshMouth(false); }
+      this.open.scale.set(1, 1, 1);
+    }
+    if (this.noMouth) { this.open.visible = false; this.o.visible = false; for (const g of Object.values(this.mouths)) g.visible = false; }
   }
+
+  setViseme(name) { this.vis = name; this.visT = this._t || 0; }
 }

@@ -3,7 +3,7 @@
 // - The AI library, PDF reader and model files are cached as they are first used.
 // Bump VERSION when files change so old copies get replaced.
 
-const VERSION = "mochi-v5";
+const VERSION = "mochi-v22";
 const SHELL = [
   "./",
   "index.html",
@@ -26,9 +26,35 @@ const SHELL = [
   "js/games.js",
   "js/room.js",
   "js/safety.js",
+  "js/babble.js",
+  "js/emoji.js",
+  "js/rich.js",
+  "js/pets.js",
+  "js/pets3d.js",
+  "js/vchat.js",
+  "fonts/fredoka-latin-600-normal.woff2",
+  "fonts/fredoka-latin-700-normal.woff2",
+  "fonts/nunito-latin-400-normal.woff2",
+  "fonts/nunito-latin-700-normal.woff2",
+  "fonts/nunito-latin-800-normal.woff2",
+  "js/petart.js",
+  "js/scenes.js",
+  "js/natural.js",
+  "js/packs.js",
+  "js/world3d.js",
+  "js/worldkit.js",
+  "js/world-meadow.js",
+  "js/lipsync.js",
+  "js/snacks.js",
+  "js/dragfeed.js",
+  "js/wake.js",
   "vendor/three.module.min.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
+  "icons/favicon.svg",
+  "icons/favicon-32.png",
+  "icons/logo-mark.svg",
+  "icons/logo-wordmark.svg",
   "icons/icon-512.png",
 ];
 const RUNTIME = "mochi-runtime";
