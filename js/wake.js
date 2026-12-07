@@ -1,6 +1,6 @@
 // The wake-up screen: choosing a brain size, and a friendly loading screen that hides the technical details.
 
-import { MODELS, recommendModel, previousLoadCrashed, hasWebGPU } from "./brain.js";
+import { MODELS, recommendModel, previousLoadCrashed, hasWebGPU, tinyModel } from "./brain.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -33,7 +33,11 @@ export async function setupTiles(demo) {
   if (!hasWebGPU()) return;
   const { id } = await recommendModel();
   let pick = id === MODELS[0].id ? "clever" : "cozy";
-  if (id === MODELS[2].id) {
+  if (id === MODELS[4].id) {
+    ids.cozy = MODELS[4].id;
+    clever.disabled = true;
+    note.textContent = "Your phone's graphics chip is older, so I picked my tiniest brain.";
+  } else if (id === MODELS[2].id) {
     ids.cozy = MODELS[2].id;
     clever.disabled = true;
     note.textContent = "Clever needs a newer graphics chip, so Cozy it is.";
@@ -41,6 +45,7 @@ export async function setupTiles(demo) {
   const crashed = previousLoadCrashed();
   if (crashed) {
     if (crashed === MODELS[0].id) pick = "cozy";
+    if (crashed === MODELS[1].id || crashed === MODELS[2].id) ids.cozy = await tinyModel();
     note.textContent = "Last time I fell asleep while waking up, so I picked the lighter one today.";
   }
   (pick === "clever" ? clever : cozy).checked = true;

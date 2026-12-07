@@ -972,3 +972,11 @@ body.calm #stage.swap #creature, body.calm #stage.swap::before { animation: none
 @media (prefers-reduced-motion: reduce) { .vc-think i, .vc-orbit { animation: none; } }
 body.calm .vc-think i, body.calm .vc-orbit { animation: none; }
 body.pixel .snack-item img, body.pixel .snack-ghost img, body.pixel #pdf-box img { image-rendering: pixelated; }
+
+/* iPhone: 16px+ text in inputs stops Safari zooming the page on focus */
+#input, .vol select, input[type="text"], input[type="search"], select, textarea { font-size: 16px; }
+#wake-alt { display: block; margin: 12px auto 0; border: 2px solid var(--berry, #b5521a); background: transparent; color: var(--berry, #b5521a); border-radius: 99px; padding: 11px 18px; font: inherit; font-weight: 700; min-height: 44px; }
+#wake-alt[hidden] { display: none; }
+.ios-tip { position: fixed; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 60; background: var(--cream, #fffdf9); color: var(--ink, #4a2a1a); border: 2px solid var(--berry, #b5521a); border-radius: 18px; padding: 12px 14px; font-size: 15px; line-height: 1.35; display: flex; gap: 10px; align-items: center; box-shadow: 0 8px 24px rgba(74,42,26,.2); }
+.ios-tip[hidden] { display: none; }
+.ios-tip button { flex: none; border: 0; background: var(--berry, #b5521a); color: #fff; border-radius: 99px; padding: 8px 14px; font: inherit; font-weight: 700; }

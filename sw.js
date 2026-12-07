@@ -3,7 +3,7 @@
 // - The AI library, PDF reader and model files are cached as they are first used.
 // Bump VERSION when files change so old copies get replaced.
 
-const VERSION = "mochi-v22";
+const VERSION = "mochi-v23";
 const SHELL = [
   "./",
   "index.html",

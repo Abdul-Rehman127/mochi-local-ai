@@ -73,8 +73,10 @@ export function createCreature3D(root, { onPoke, onPlay } = {}) {
     return null;
   }
   const phone = matchMedia("(pointer: coarse)").matches;
-  const basePR = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
+  let basePR = Math.min(window.devicePixelRatio || 1, phone ? 1.5 : 2);
   renderer.setPixelRatio(basePR);
+  const fullPR = basePR;
+  let govLevel = 0, govSum = 0, govN = 0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   root.innerHTML = "";
   root.appendChild(renderer.domElement);
@@ -905,12 +907,25 @@ export function createCreature3D(root, { onPoke, onPlay } = {}) {
   let frameNo = 0;
   function loop() {
     rafId = requestAnimationFrame(loop);
-    const dt = Math.min(0.05, clock.getDelta());
+    const rawDt = clock.getDelta();
+    const dt = Math.min(0.05, rawDt);
     acc += dt;
     // while the language model works the graphics card is busy, so draw fewer frames
     const idle = !talking && !particles.active && snacks.length === 0 && listening < 0.01 && foods.length === 0 && wiggle < 0.01 && launchIn <= 0 && Math.abs(jv) < 0.01 && Math.abs(sv) < 0.01;
     const minGap = busyMode ? 1 / 24 : (lowPower || idle) ? 1 / 30 : 0;
     if (minGap && acc < minGap - 0.002 && foods.length === 0) return;
+    // quality governor: if busy animation runs slowly for a few seconds, draw fewer pixels
+    if (!minGap && !document.hidden && rawDt < 0.5) {
+      govSum += rawDt; govN++;
+      if (govN >= 90) {
+        const avg = govSum / govN; govSum = 0; govN = 0;
+        if (avg > 0.03 && govLevel < 2) {
+          govLevel++;
+          basePR = govLevel === 1 ? Math.min(fullPR, 1) : 0.75;
+          resize();
+        }
+      }
+    }
     frame(acc, clock.elapsedTime);
     acc = 0;
     renderer.render(scene, camera);

@@ -10,7 +10,7 @@ import { loadMemory, saveMemory, ONBOARDING, forgetEverything, cleanName } from 
 import { loadPet, savePet, checkIn, tick, feed as feedPet, addStars, isHungry, moodWord, buy, equip, ITEMS } from "./pet.js";
 import { extractText, chunkText, lead, pickChunks, MAX_BYTES } from "./pdf.js";
 import { createVoiceChat } from "./vchat.js";
-import { buildSystemPrompt, spokenize, fewShot, fitContext, reminderFor, samplingFor, STOP, createLLMBrain, createDemoBrain, hasWebGPU } from "./brain.js";
+import { buildSystemPrompt, spokenize, fewShot, fitContext, reminderFor, samplingFor, STOP, createLLMBrain, createDemoBrain, hasWebGPU, isIOS, tinyModel, MODELS } from "./brain.js";
 import { personaFilter } from "./persona-filter.js";
 import { careLevel, CARE_MESSAGE, CHECK_MESSAGE } from "./safety.js";
 import { RIDDLES, RPS, rpsResult, WORDS, scoreGuess, todaysWonder, FEELINGS, saveFeeling, recentDays, lowStreak, dailyDone, markDaily } from "./games.js";
@@ -1574,22 +1574,61 @@ $("wake").addEventListener("click", async () => {
 
   if (DEMO) { showLoading(); fakeLoad(); return; }
 
+  const altBtn = $("wake-alt");
+  const offerLight = (msg) => {
+    showError(msg);
+    altBtn.hidden = false;
+    altBtn.scrollIntoView?.({ block: "center", behavior: "smooth" });
+    altBtn.onclick = () => { altBtn.hidden = true; $("wake").disabled = true; showLoading(); fakeLoad(); };
+  };
+  const phoneLike = isIOS() || matchMedia("(pointer: coarse)").matches;
+
   if (!hasWebGPU()) {
-    showError("This browser can't wake me up yet. Please open me in a recent Chrome or Edge on a computer.");
+    offerLight(isIOS()
+      ? "My brain needs WebGPU, which comes with iOS 26 or newer. Update your iPhone, or play with my lighter self for now."
+      : "This browser can't wake me up yet. Open me in a recent Chrome or Edge, or play with my lighter self for now.");
     return;
   }
 
   showLoading();
+  const ctx = matchMedia("(pointer: coarse)").matches ? 3072 : 4096;
+  const attempt = async (id) => createLLMBrain(id, (p, text) => progress(p, text), { ctx });
   try {
-    brain = await createLLMBrain(chosenModel(), (p, text) => progress(p, text), { ctx: matchMedia("(pointer: coarse)").matches ? 3072 : 4096 });
+    try {
+      brain = await attempt(chosenModel());
+    } catch (err) {
+      // phones: quietly try the tiniest brain once before giving up
+      const tiny = await tinyModel();
+      if (!phoneLike || chosenModel() === tiny) throw err;
+      console.warn("[nibble] retrying with the tiny model", err);
+      brain = await attempt(tiny);
+    }
     progress(1, "ready");
     await sleep(500);
     start();
   } catch (err) {
     console.error(err);
-    showError("I couldn't wake up this time. Your browser or graphics chip may not support me. Try Cozy, or Chrome or Edge on a computer.");
+    offerLight(phoneLike
+      ? "My brain didn't fit on this phone this time. Close other apps and try again, or play with my lighter self."
+      : "I couldn't wake up this time. Your browser or graphics chip may not support me. Try Cozy, or Chrome or Edge on a computer, or play with my lighter self.");
   }
 });
+
+// iPhone/iPad: Safari can clear site data after about a week unless the app is on the Home Screen
+(async () => {
+  try { await navigator.storage?.persist?.(); } catch { /* ignore */ }
+  try {
+    const standalone = navigator.standalone === true || matchMedia("(display-mode: standalone)").matches;
+    if (!isIOS() || standalone || DEMO || localStorage.getItem("nibble.iostip") === "1") return;
+    setTimeout(() => {
+      const tip = document.createElement("div");
+      tip.className = "ios-tip";
+      tip.innerHTML = '<span>Tap <b>Share</b>, then <b>Add to Home Screen</b>, so I keep my memories and wake up faster.</span><button type="button">Got it</button>';
+      tip.querySelector("button").onclick = () => { tip.remove(); try { localStorage.setItem("nibble.iostip", "1"); } catch { /* ignore */ } };
+      document.body.appendChild(tip);
+    }, 20000);
+  } catch { /* ignore */ }
+})();
 
 // small hidden helper for testing: ?demo&reset
 if (params.has("reset")) forgetEverything();

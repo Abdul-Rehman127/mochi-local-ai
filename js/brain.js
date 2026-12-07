@@ -10,7 +10,18 @@ export const MODELS = [
   { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC", label: "Clever", blurb: "Smarter answers. Wakes up a bit slower the first time.", size: "about 2 GB" },
   { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC", label: "Cozy", blurb: "Light and quick. Great for most computers and phones.", size: "about 1 GB" },
   { id: "Llama-3.2-1B-Instruct-q4f32_1-MLC", label: "Cozy (older screens)", blurb: "Light and quick, made for older graphics chips.", size: "about 1 GB" },
+  { id: "SmolLM2-360M-Instruct-q4f16_1-MLC", label: "Tiny", blurb: "The smallest brain. For phones that struggle.", size: "about 250 MB" },
+  { id: "SmolLM2-360M-Instruct-q4f32_1-MLC", label: "Tiny (older screens)", blurb: "The smallest brain, for older graphics chips.", size: "about 350 MB" },
 ];
+
+export async function tinyModel() {
+  try {
+    const a = await navigator.gpu?.requestAdapter();
+    return a && a.features.has("shader-f16") ? MODELS[3].id : MODELS[4].id;
+  } catch { return MODELS[3].id; }
+}
+
+export const isIOS = () => typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 
 // Look at this device's graphics chip and pick the model most likely to work.
 // Adapter limits do not reliably predict success on phones, so phones always start with Lite.
@@ -22,7 +33,7 @@ export async function recommendModel() {
     const f16 = adapter.features.has("shader-f16");
     const L = adapter.limits;
     const big = L.maxBufferSize >= 2 ** 31 && L.maxStorageBufferBindingSize >= 2 ** 30;
-    if (!f16) return { id: MODELS[2].id, why: "older graphics chip" };
+    if (!f16) return { id: isIOS() ? MODELS[4].id : MODELS[2].id, why: "older graphics chip" };
     if (phone || !big) return { id: MODELS[1].id, why: phone ? "phone" : "limited graphics memory" };
     return { id: MODELS[0].id, why: "laptop or desktop" };
   } catch {
