@@ -28,6 +28,13 @@ export function loadNatural() {
       const e = new lib.KittenTTSEngine();
       await e.init();
       await e.loadModel(urls[1], urls[2]);
+      // if the graphics device is lost (tab was hidden, driver reset), forget the engine so the next line reloads it
+      try { e.device?.lost?.then(() => { if (engine === e) { engine = null; loading = null; } }); } catch { /* ignore */ }
+      // warm-up: the first run compiles the graphics programs, which is slow. Do it now, not in the middle of a sentence.
+      try {
+        const { ids } = await lib.textToInputIds("Hi there.");
+        await e.generate(ids, voiceName, 1, 9);
+      } catch (err) { console.warn("[mochi] voice warm-up skipped", err); }
       engine = e;
       return e;
     } finally { urls.forEach((u) => URL.revokeObjectURL(u)); }
@@ -35,11 +42,14 @@ export function loadNatural() {
   return loading;
 }
 
-// returns a WAV blob for one sentence
-export async function synthesize(text, { speed = 1.05 } = {}) {
+// The voice engine can only do one thing at a time: running two lines at once is what used to break it.
+// So every request waits its turn in this line.
+let chain = Promise.resolve();
+
+async function run(text, speed) {
   const e = await loadNatural();
   let timer;
-  const slow = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("natural-voice-slow")), 9000); });
+  const slow = new Promise((_, rej) => { timer = setTimeout(() => rej(new Error("natural-voice-slow")), 25000 + text.length * 200); });
   try {
     return await Promise.race([(async () => {
       const { ids } = await lib.textToInputIds(text);
@@ -47,4 +57,19 @@ export async function synthesize(text, { speed = 1.05 } = {}) {
       return lib.float32ToWav(waveform, 24000);
     })(), slow]);
   } finally { clearTimeout(timer); }
+}
+
+// returns a WAV blob for one sentence. One failure never ends it: it reloads the engine and tries once more.
+export function synthesize(text, { speed = 1.05 } = {}) {
+  const job = chain.then(async () => {
+    try { return await run(text, speed); }
+    catch (err) {
+      if (String(err?.message).includes("missing")) throw err;
+      console.warn("[mochi] voice hiccup, reloading it and trying once more", err);
+      unloadNatural();
+      return await run(text, speed);
+    }
+  });
+  chain = job.catch(() => {});
+  return job;
 }

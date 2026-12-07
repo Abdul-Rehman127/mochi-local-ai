@@ -113,12 +113,15 @@ function pump() {
   };
 
   if (!voice.natural) { viaBrowser(); return; }
+  // the voice is never switched off for good. After a few misses in a row it rests for a moment, then tries again.
+  if (performance.now() < natRest) { viaBrowser(); return; }
   const ratio = natRatio();
   const nxt = queue[0];
   if (nxt && !nxt.pre) { const t2 = clean(nxt.text); if (t2) { nxt.pre = synthesize(t2, { speed: 1.05 / ratio }); nxt.pre.catch(() => {}); } }
 
   (item.pre || synthesize(text, { speed: 1.05 / ratio })).then((blob) => {
     if (over || myGen !== gen) return;
+    natFails = 0;
     const a = getPlayer();
     const url = URL.createObjectURL(blob);
     const cleanup = () => { a.onplaying = a.onpause = a.onended = a.onerror = null; URL.revokeObjectURL(url); };
@@ -144,11 +147,12 @@ function pump() {
     currentAudio = a;
   }).catch((err) => {
     if (over || myGen !== gen) return;
-    console.warn("[mochi] natural voice failed, using the built-in voice", err);
-    voice.natural = false;
+    console.warn("[mochi] natural voice missed a line, using the built-in voice for just this one", err);
+    if (++natFails >= 3) { natFails = 0; natRest = performance.now() + 20000; }
     viaBrowser();
   });
 }
+let natFails = 0, natRest = 0;
 let currentAudio = null;
 let current = null;
 let naturalCleanup = null;
@@ -182,6 +186,11 @@ export const voice = {
     };
     return {
       feed(full) {
+        // start talking sooner: the very first piece may end at a comma once it is long enough
+        if (spoken === 0 && !/[.!?]/.test(full)) {
+          const m = full.match(/^[\s\S]{22,}?[,;:\u2014](\s)/);
+          if (m && m[0].trim().split(/\s+/).length >= 4) { chunks(m[0]).forEach(say); spoken += m[0].length; }
+        }
         for (;;) {
           const m = full.slice(spoken).match(/^[\s\S]*?[.!?]+(\s|$)/);
           if (!m || m[0].trim().length < 4) break;

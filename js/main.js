@@ -1128,9 +1128,12 @@ if (voice.supportsSpeech && naturalSupported() && packsSupported() && (!DEMO || 
       note.textContent = 'On. Turn on "Read replies out loud" to hear it.';
     } catch (err) {
       console.warn("[mochi] voice pack unavailable", err);
-      voice.natural = false; opts.natural = false; $("opt-natural").checked = false; saveOpts();
+      voice.natural = false;
       const missing = String(err?.message).includes("missing");
-      note.textContent = missing ? "The voice pack needs downloading again." : "Couldn't start it this time, so I'm using the built-in voice.";
+      // only a missing pack turns the setting off; any other hiccup keeps it on and tries again in a moment
+      if (missing) { opts.natural = false; $("opt-natural").checked = false; saveOpts(); }
+      else setTimeout(() => { if (opts.natural && !voice.natural) useIt(); }, 4000);
+      note.textContent = missing ? "The voice pack needs downloading again." : "Her voice is warming up. I'll use the built-in one for a moment.";
     }
   }
   let autoRun = false;
@@ -1148,6 +1151,7 @@ if (voice.supportsSpeech && naturalSupported() && packsSupported() && (!DEMO || 
       abort = null;
       live.textContent = "All done! Her new voice is ready.";
       opts.natural = true; saveOpts(); $("opt-natural").checked = true;
+      try { localStorage.removeItem("mochi.natural.off"); } catch { /* ignore */ }
       await refresh();
       await useIt();
       if (!autoRun) $("pack-sample").click();
@@ -1169,6 +1173,7 @@ if (voice.supportsSpeech && naturalSupported() && packsSupported() && (!DEMO || 
   $("pack-del").addEventListener("click", async () => {
     try { localStorage.setItem("mochi.pack.auto", "off"); } catch { /* ignore */ }
     voice.natural = false; opts.natural = false; $("opt-natural").checked = false; saveOpts();
+    try { localStorage.removeItem("mochi.natural.off"); } catch { /* ignore */ }
     unloadNatural();
     await packRemove("voice");
     live.textContent = "Deleted. The space is free again.";
@@ -1176,9 +1181,13 @@ if (voice.supportsSpeech && naturalSupported() && packsSupported() && (!DEMO || 
   });
   $("opt-natural").addEventListener("change", async (e) => {
     opts.natural = e.target.checked; saveOpts();
+    try { opts.natural ? localStorage.removeItem("mochi.natural.off") : localStorage.setItem("mochi.natural.off", "1"); } catch { /* ignore */ }
     if (opts.natural) await useIt(); else { voice.natural = false; note.textContent = "Using the built-in voice"; }
   });
   refresh().then((st) => {
+    // once the pack is installed it is the voice, unless you switched it off yourself
+    let userOff = false; try { userOff = localStorage.getItem("mochi.natural.off") === "1"; } catch { /* ignore */ }
+    if (st.installed && !userOff && !opts.natural) { opts.natural = true; saveOpts(); }
     $("opt-natural").checked = opts.natural && st.installed;
     if (opts.natural && st.installed) useIt(); else if (opts.natural) { opts.natural = false; saveOpts(); }
     // the voice pack comes along with setup: fetched once in the background, never again once you delete or cancel it
