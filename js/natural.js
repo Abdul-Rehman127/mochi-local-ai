@@ -60,8 +60,9 @@ async function run(text, speed) {
 }
 
 // returns a WAV blob for one sentence. One failure never ends it: it reloads the engine and tries once more.
-export function synthesize(text, { speed = 1.05 } = {}) {
+export function synthesize(text, { speed = 1.05, skip } = {}) {
   const job = chain.then(async () => {
+    if (skip?.()) throw new Error("skipped");
     try { return await run(text, speed); }
     catch (err) {
       if (String(err?.message).includes("missing")) throw err;

@@ -39,10 +39,22 @@ const THINK_MS = 600; // every reply, scripted or from the model, shows the thin
 const MIN_THINK_MS = THINK_MS; // Mochi always "thinks" for a moment so replies never feel instant or robotic
 
 // ---------- options (kept in this browser only) ----------
-const opts = { babble: true, read: false, sound: true, calm: false, pixel: false, large: false, natural: false, room: "full", volume: 80, voiceName: "", pitch: 135 };
+const opts = { babble: true, read: true, sound: true, calm: false, pixel: false, large: false, natural: false, room: "full", volume: 80, voiceName: "", pitch: 135 };
 let hadCalm = false;
 try { const saved = JSON.parse(localStorage.getItem("mochi.opts") || "{}"); hadCalm = "calm" in saved; Object.assign(opts, saved); } catch { /* ignore */ }
-if (!hadCalm) opts.calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// lighter devices start in calm mode (gentler animation); strong ones get the full show. You can change it any time.
+const weakDevice = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4;
+if (!hadCalm) opts.calm = matchMedia("(prefers-reduced-motion: reduce)").matches || weakDevice;
+// new defaults (read aloud on, captions off in Talk mode, calm on weak devices): applied once to everyone, then your choices stick
+try {
+  if (localStorage.getItem("mochi.defaults") !== "3") {
+    opts.read = true;
+    opts.calm = matchMedia("(prefers-reduced-motion: reduce)").matches || weakDevice;
+    localStorage.setItem("mochi.vc.caps", "0");
+    localStorage.setItem("mochi.opts", JSON.stringify(opts));
+    localStorage.setItem("mochi.defaults", "3");
+  }
+} catch { /* ignore */ }
 const announce = (t) => { const s = document.getElementById("sr-status"); if (!s) return; s.textContent = ""; if (t) setTimeout(() => { s.textContent = t; }, 60); };
 const saveOpts = () => { try { localStorage.setItem("mochi.opts", JSON.stringify(opts)); } catch { /* ignore */ } };
 

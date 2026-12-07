@@ -3,7 +3,7 @@
 // - The AI library, PDF reader and model files are cached as they are first used.
 // Bump VERSION when files change so old copies get replaced.
 
-const VERSION = "mochi-v24";
+const VERSION = "mochi-v25";
 const SHELL = [
   "./",
   "index.html",
@@ -48,6 +48,7 @@ const SHELL = [
   "js/snacks.js",
   "js/dragfeed.js",
   "js/wake.js",
+  "js/persona-filter.js",
   "vendor/three.module.min.js",
   "manifest.webmanifest",
   "icons/icon-192.png",
@@ -56,6 +57,8 @@ const SHELL = [
   "icons/logo-mark.svg",
   "icons/logo-wordmark.svg",
   "icons/icon-512.png",
+  "icons/icon-maskable-512.png",
+  "icons/apple-touch-icon.png",
 ];
 const RUNTIME = "mochi-runtime";
 const CDN_HOSTS = ["cdn.jsdelivr.net"];
@@ -76,6 +79,20 @@ self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+
+  // Fonts, icons and the three.js build only change with a VERSION bump, so serve them straight from the cache.
+  if (url.origin === location.origin && /\/(fonts|vendor|icons)\//.test(url.pathname)) {
+    e.respondWith(
+      caches.open(VERSION).then(async (c) => {
+        const hit = await c.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        const res = await fetch(req);
+        if (res.ok) c.put(req, res.clone());
+        return res;
+      }),
+    );
+    return;
+  }
 
   // Same-origin app files: try the network (so updates show up), fall back to the cache.
   if (url.origin === location.origin) {

@@ -116,11 +116,16 @@ function pump() {
   // the voice is never switched off for good. After a few misses in a row it rests for a moment, then tries again.
   if (performance.now() < natRest) { viaBrowser(); return; }
   const ratio = natRatio();
-  const nxt = queue[0];
-  if (nxt && !nxt.pre) { const t2 = clean(nxt.text); if (t2) { nxt.pre = synthesize(t2, { speed: 1.05 / ratio }); nxt.pre.catch(() => {}); } }
-
-  (item.pre || synthesize(text, { speed: 1.05 / ratio })).then((blob) => {
+  // every queued line is already being made (see say), so the next one is usually ready before this one ends.
+  // If a line takes too long (the graphics chip is busy thinking), that one line uses the built-in voice instead of leaving a long silence.
+  const made = item.pre || synthesize(text, { speed: 1.05 / ratio, skip: () => myGen !== gen });
+  made.catch(() => {});
+  let lateTimer;
+  const late = new Promise((r) => { lateTimer = setTimeout(() => r("late"), 3500); });
+  Promise.race([made, late]).then((blob) => {
+    clearTimeout(lateTimer);
     if (over || myGen !== gen) return;
+    if (blob === "late") { console.info("[mochi] voice line was slow, built-in voice for this one"); viaBrowser(); return; }
     natFails = 0;
     const a = getPlayer();
     const url = URL.createObjectURL(blob);
@@ -176,7 +181,13 @@ export const voice = {
     const say = (sentence) => {
       if (!synth || !sentence.trim() || myEpoch !== epoch) return;
       pending++;
+      const line = { pre: null };
+      if (voice.natural && performance.now() >= natRest) {
+        const t = clean(sentence);
+        if (t) { line.pre = synthesize(t, { speed: 1.05 / natRatio(), skip: () => myEpoch !== epoch }); line.pre.catch(() => {}); }
+      }
       queue.push({
+        pre: line.pre,
         text: sentence,
         onStart: () => { if (!started) { started = true; onStart?.(); } },
         onWord,

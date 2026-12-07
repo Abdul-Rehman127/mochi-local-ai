@@ -467,6 +467,7 @@ function makeWorld(cfg) {
   function puff(count, spread = 1) {
     if (!petals || api.calm) return;
     for (let i = 0; i < count; i++) {
+      petals.live = true;
       const s = petals.s[petals.cur++ % petals.n];
       const side = Math.random() < 0.5 ? -1 : 1;
       s.p.set(side * (1.2 + Math.random() * 1.0 * spread) * (0.8 + hw(0) / 4), 0.2 + Math.random() * 0.9, -0.8 + Math.random() * 1.6);
@@ -521,7 +522,8 @@ function makeWorld(cfg) {
       const v = dayA * (1 - nightA);
       b.g.scale.setScalar(1.25 * v + 0.0001); b.g.visible = v > 0.02;
     }
-    if (flies) {
+    if (flies && nightA <= 0.02) { if (flies.pts.visible) flies.pts.visible = false; } // daytime: nothing to animate or upload
+    else if (flies) {
       const a = flies.pts.geometry.attributes.position.array, c = flies.pts.geometry.attributes.color.array;
       flies.base.forEach((b, i) => {
         a[i * 3] = b.u * hw(b.z) + Math.sin(T * b.sp * 0.7 + b.ph) * 0.5; a[i * 3 + 1] = b.y + Math.sin(T * b.sp + b.ph * 2) * 0.25; a[i * 3 + 2] = b.z;
@@ -531,18 +533,21 @@ function makeWorld(cfg) {
       flies.pts.geometry.attributes.position.needsUpdate = true; flies.pts.geometry.attributes.color.needsUpdate = true;
       flies.pts.visible = nightA > 0.02;
     }
-    if (petals) {
+    if (petals && petals.live) {
+      let any = false;
       const a = petals.pts.geometry.attributes.position.array, c = petals.pts.geometry.attributes.color.array;
       petals.s.forEach((s, i) => {
         if (s.life > 0) {
           s.life -= dt; s.v.y -= 2.4 * dt; s.v.multiplyScalar(1 - dt * 1.1); s.p.addScaledVector(s.v, dt); s.p.x += Math.sin(T * 3 + s.ph) * dt * 0.5;
           if (s.p.y < 0.03) { s.p.y = 0.03; s.v.set(0, 0, 0); }
         }
+        if (s.life > 0) any = true;
         const al = s.life > 0 ? Math.min(1, s.life / (s.max * 0.3)) * Math.min(1, (s.max - s.life) * 8) : 0;
         a[i * 3] = al ? s.p.x : -50; a[i * 3 + 1] = s.p.y; a[i * 3 + 2] = s.p.z;
         const col = petals.colors[s.ci]; c[i * 4] = col.r; c[i * 4 + 1] = col.g; c[i * 4 + 2] = col.b; c[i * 4 + 3] = al;
       });
       petals.pts.geometry.attributes.position.needsUpdate = true; petals.pts.geometry.attributes.color.needsUpdate = true;
+      petals.live = any; // once every petal has faded and been parked off-screen, stop re-uploading the buffers
     }
   }
 

@@ -135,6 +135,7 @@ export function createCreature3D(root, { onPoke, onPlay } = {}) {
   function disposeRig() {
     if (!rig) return;
     actor.remove(rig.root);
+    rig.root.traverse((o) => o.geometry?.dispose()); // free the GPU buffers of the old friend (materials/textures are shared caches)
     rig = null;
   }
 
@@ -269,6 +270,7 @@ export function createCreature3D(root, { onPoke, onPlay } = {}) {
   let prevMood = "idle";
   function applyAccessory() {
     if (accessory?.parent) accessory.parent.remove(accessory);
+    accessory?.traverse((o) => o.geometry?.dispose());
     accessory = null;
     if (!accessoryId || !rig) return;
     accessory = makeAccessory(accessoryId);
@@ -612,8 +614,8 @@ export function createCreature3D(root, { onPoke, onPlay } = {}) {
   // idle sparkle on a zone she has not tried yet: at most one every 9 s while nobody touches her
   let lastTouch = performance.now(), hints = 0;
   window.addEventListener("pointerdown", () => { lastTouch = performance.now(); }, true);
-  hintTimer = setInterval(() => {
-    return; // (rings are gone, so the idle hint is off)
+  // (rings are gone, so the idle hint is off: no timer is scheduled, it only woke the page every 3 s to return)
+  const idleHint = () => {
     if (!rig || paused || hiddenTab || g || mood === "sleepy" || performance.now() - lastTouch < 7000 || hints > 6) return;
     const Z = zoneShapes(); const untried = Z.filter((s) => { const k = { eye: "eye", nose: "nose", mouth: "mouth", cheek: "cheek", head: "head", belly: "belly", hand: "hand", foot: "foot", ear: "ear", tail: "tail" }[s.z]; return k && !tried.has(k); });
     if (!untried.length) return;
@@ -621,7 +623,7 @@ export function createCreature3D(root, { onPoke, onPlay } = {}) {
     hints++; lastTouch = performance.now();
     ring.show(z, reduce ? "hint calm" : "hint", 2200);
     if (!reduce) particles.emit("spark", _v.set(0, 1.2, 0.9), 2, { spread: 0.5, up: 0.6 });
-  }, 3000);
+  };
   // keyboard: Tab to the stage, arrows to walk the list of spots, Enter to touch, Shift+Enter for hold actions
   canvas.tabIndex = 0;
   canvas.setAttribute("role", "application");

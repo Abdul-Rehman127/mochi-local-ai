@@ -37,8 +37,8 @@ export function pauseForVoice(t, slow = 1) {
 
 export function createVoiceChat({ voice, creature, ask, abort, hooks = {} }) {
   const root = $("vchat");
-  const vc = { open: false, state: "closed", turns: [], rec: null, muted: false, timers: new Set(), id: 0, quiet: 0, startedAt: 0, opener: null, wake: null, caps: true, slow: 1 };
-  try { vc.caps = localStorage.getItem("mochi.vc.caps") !== "0"; } catch { /* ignore */ }
+  const vc = { open: false, state: "closed", turns: [], rec: null, muted: false, timers: new Set(), id: 0, quiet: 0, startedAt: 0, opener: null, wake: null, caps: false, slow: 1 };
+  try { vc.caps = localStorage.getItem("mochi.vc.caps") === "1"; } catch { /* ignore */ }
 
   const later = (fn, ms) => { const t = setTimeout(() => { vc.timers.delete(t); fn(); }, ms); vc.timers.add(t); return t; };
   const clearTimers = () => { vc.timers.forEach(clearTimeout); vc.timers.clear(); };
